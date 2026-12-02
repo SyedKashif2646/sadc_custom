@@ -1,9 +1,12 @@
 # Copyright (c) 2026, SADC
 # License: MIT. See LICENSE
 
+import re
+
 from setuptools import find_packages, setup
 
-from sadc_custom import __version__ as version
+with open("sadc_custom/__init__.py", encoding="utf-8") as _f:
+    version = re.search(r"__version__\s*=\s*['\"]([^'\"]+)['\"]", _f.read()).group(1)
 
 with open("README.md", "r", encoding="utf-8") as f:
 	long_description = f.read()

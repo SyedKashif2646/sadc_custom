@@ -1,0 +1,175 @@
+--- upstream/erpnext/accounts/doctype/sales_invoice/sales_invoice.py
++++ site/erpnext/accounts/doctype/sales_invoice/sales_invoice.py
+@@ -7,7 +7,7 @@
+ from frappe.contacts.doctype.address.address import get_address_display
+ from frappe.model.mapper import get_mapped_doc
+ from frappe.model.utils import get_fetch_values
+-from frappe.utils import add_days, cint, cstr, flt, formatdate, get_link_to_form, getdate, nowdate
++from frappe.utils import add_days, cint, cstr, flt, formatdate, get_link_to_form, getdate, nowdate, get_url
+ 
+ import erpnext
+ from erpnext.accounts.deferred_revenue import validate_service_stop_date
+@@ -2584,3 +2584,163 @@
+ 			message += " " + ", ".join(payment_entries_link) + " "
+ 			message += _("to unallocate the amount of this Return Invoice before cancelling it.")
+ 			frappe.throw(message)
++	
++from frappe.utils.pdf import get_pdf
++from frappe.utils.file_manager import save_file
++from io import BytesIO
++import requests
++import fitz  # PyMuPDF
++
++@frappe.whitelist()
++def attach_xml_to_pdf(docname, doctype='Sales Invoice'):
++	# frappe.msgprint(f"Fetching {doctype} document: {docname}")
++	doc = frappe.get_doc(doctype, docname)
++	# frappe.msgprint(f"Generating HTML for {doctype}: {docname}")
++	html = frappe.get_print(doctype, docname)
++	# frappe.msgprint(f"Converting HTML to PDF for document: {docname}")
++	pdf_content = get_pdf(html)
++	pdf_document = fitz.open(stream=pdf_content, filetype="pdf")
++	# frappe.msgprint(f"Fetching attachments for {doctype}: {docname}")
++	attachments = frappe.get_all('File', filters={'attached_to_name': docname, 'attached_to_doctype': doctype}, fields=['name', 'file_name'])
++	if not attachments:
++		frappe.throw(f"No attachments found for {doctype} with name: {docname}")
++	xml_files = []  # List to store XML file contents
++	for attachment in attachments:
++		file_name = attachment.get('file_name')
++		if file_name.startswith(f"{docname}-AdditionalFields") and file_name.endswith(".xml"):
++
++			# frappe.msgprint(frappe.as_json(file_name))
++		# if file_name and file_name.startswith('Cleared xml'):
++		# 	frappe.msgprint(f"Processing XML attachment: {file_name}")
++			try:
++				# Fetch the XML file content
++				file_doc = frappe.get_doc('File', attachment['name'])
++				file_url = file_doc.file_url
++				
++				# Handle session for private file access
++				session = requests.Session()
++				session.cookies.update({'sid': frappe.session.sid})  # Authenticate the session
++				
++				# Download file content
++				response = session.get(get_url() + file_url)
++				
++				if response.status_code == 200:
++					file_content = response.content  # Use binary content for XML
++					xml_files.append((file_name, file_content))
++					# frappe.msgprint(f"Fetched XML content (length {len(file_content)} bytes)")
++				else:
++					frappe.throw(f"Failed to fetch XML content for file: {file_name}. Status code: {response.status_code}. URL: {get_url() + file_url}")
++			except Exception as e:
++				frappe.throw(f"Error fetching file {file_name}: {str(e)}")
++	if not xml_files:
++		frappe.throw(f"No XML files found to attach to PDF.")
++	for file_name, file_content in xml_files:
++		# frappe.msgprint(f"Embedding XML file: {file_name}")
++		try:
++
++			# Embed the XML file content
++			pdf_document.embfile_add(file_name, file_content)
++			frappe.msgprint(f"Successfully embedded XML file: {file_name}")
++		except Exception as e:
++			frappe.throw(f"Failed to embed XML file {file_name}: {str(e)}")
++	# Save the modified PDF to a new file in ERPNext's File Manager
++	# frappe.msgprint(f"Saving the modified PDF for document: {docname}")
++
++	pdf_document.metadata = {
++        'Title': 'INVOICE-' + docname,
++        'Subject': 'Embedded XML Invoice',
++        'Keywords': 'Invoice, PDF/A-3, XML',
++        'Producer': 'ERPNext',
++        'Author': frappe.session.user,
++    }
++	output_pdf = BytesIO()
++	pdf_document.save(output_pdf)
++	pdf_document.close()
++	# Save the PDF to File Manager and attach it to the Sales Invoice
++	file_doc = save_file(f"{docname}.pdf", output_pdf.getvalue(), doctype, docname, is_private=True)
++	
++	# frappe.msgprint(f"Saved PDF file URL: {file_doc.file_url}")
++	return {
++		'file_url': file_doc.file_url
++	}
++	# try:
++	# 	# Fetch the Sales Invoice document
++	# 	frappe.msgprint(f"Fetching {doctype} document: {docname}")
++	# 	doc = frappe.get_doc(doctype, docname)
++		
++	# 	# Convert the document to HTML (make sure the print format exists)
++	# 	frappe.msgprint(f"Generating HTML for {doctype}: {docname}")
++	# 	html = frappe.get_print(doctype, docname)
++		
++	# 	# Get the standard PDF generated from HTML
++	# 	frappe.msgprint(f"Converting HTML to PDF for document: {docname}")
++	# 	pdf_content = get_pdf(html)
++		
++	# 	# Create a PyMuPDF document
++	# 	pdf_document = fitz.open(stream=pdf_content, filetype="pdf")
++		
++	# 	# Fetch attachments and filter for XML files starting with 'Cleared xml'
++	# 	frappe.msgprint(f"Fetching attachments for {doctype}: {docname}")
++	# 	attachments = frappe.get_all('File', filters={'attached_to_name': docname, 'attached_to_doctype': doctype}, fields=['name', 'file_name'])
++		
++	# 	if not attachments:
++	# 		frappe.throw(f"No attachments found for {doctype} with name: {docname}")
++		
++	# 	xml_files = []  # List to store XML file contents
++		
++	# 	for attachment in attachments:
++	# 		file_name = attachment.get('file_name')
++	# 		if file_name and file_name.startswith('Cleared xml'):
++	# 			frappe.msgprint(f"Processing XML attachment: {file_name}")
++				
++	# 			try:
++	# 				# Fetch the XML file content
++	# 				file_doc = frappe.get_doc('File', attachment['name'])
++	# 				file_url = file_doc.file_url
++					
++	# 				# Handle session for private file access
++	# 				session = requests.Session()
++	# 				session.cookies.update({'sid': frappe.session.sid})  # Authenticate the session
++					
++	# 				# Download file content
++	# 				response = session.get(get_url() + file_url)
++					
++	# 				if response.status_code == 200:
++	# 					file_content = response.content  # Use binary content for XML
++	# 					xml_files.append((file_name + '.xml', file_content))
++	# 					frappe.msgprint(f"Fetched XML content (length {len(file_content)} bytes)")
++	# 				else:
++	# 					frappe.throw(f"Failed to fetch XML content for file: {file_name}. Status code: {response.status_code}. URL: {get_url() + file_url}")
++	# 			except Exception as e:
++	# 				frappe.throw(f"Error fetching file {file_name}: {str(e)}")
++		
++	# 	if not xml_files:
++	# 		frappe.throw(f"No XML files found to attach to PDF.")
++		
++	# 	# Embed XML files in the PDF
++	# 	for file_name, file_content in xml_files:
++	# 		frappe.msgprint(f"Embedding XML file: {file_name}")
++	# 		try:
++	# 			# Embed the XML file content
++	# 			pdf_document.embfile_add(file_name, file_content)
++	# 			frappe.msgprint(f"Successfully embedded XML file: {file_name}")
++	# 		except Exception as e:
++	# 			frappe.throw(f"Failed to embed XML file {file_name}: {str(e)}")
++		
++	# 	# Save the modified PDF to a new file in ERPNext's File Manager
++	# 	frappe.msgprint(f"Saving the modified PDF for document: {docname}")
++	# 	output_pdf = BytesIO()
++	# 	pdf_document.save(output_pdf)
++	# 	pdf_document.close()
++		
++	# 	# Save the PDF to File Manager and attach it to the Sales Invoice
++	# 	file_doc = save_file(f"{docname}.pdf", output_pdf.getvalue(), doctype, docname, is_private=True)
++		
++	# 	frappe.msgprint(f"Saved PDF file URL: {file_doc.file_url}")
++	# 	return {
++	# 		'file_url': file_doc.file_url
++	# 	}
++	# except Exception as e:
++	# 	frappe.msgprint(f"An error occurred: {str(e)}")
++	# 	raise
++

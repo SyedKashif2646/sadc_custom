@@ -1,0 +1,238 @@
+[
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "condition": "doc.date and doc.email and doc.docstatus != 2 and doc.status == 'Scheduled'",
+  "date_changed": "date",
+  "days_in_advance": 1,
+  "doctype": "Notification",
+  "document_type": "Exit Interview",
+  "enabled": 1,
+  "event": "Days Before",
+  "is_standard": 1,
+  "message": "<table class=\"panel-header\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n\t<tr height=\"10\"></tr>\n\t<tr>\n\t\t<td width=\"15\"></td>\n\t\t<td>\n\t\t\t<div class=\"text-medium text-muted\">\n\t\t\t\t<span>{{_(\"Exit Interview Scheduled:\")}} {{ doc.name }}</span>\n\t\t\t</div>\n\t\t</td>\n\t\t<td width=\"15\"></td>\n\t</tr>\n\t<tr height=\"10\"></tr>\n</table>\n\n<table class=\"panel-body\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n\t<tr height=\"10\"></tr>\n\t<tr>\n\t\t<td width=\"15\"></td>\n\t\t<td>\n\t\t\t<div>\n\t\t\t\t<ul class=\"list-unstyled\" style=\"line-height: 1.7\">\n\t\t\t\t\t<li>{{_(\"Employee\")}}: <b>{{ doc.employee }} - {{ doc.employee_name }}</b></li>\n\t\t\t\t\t<li>{{_(\"Date\")}}: <b>{{ doc.date }}</b></li>\n\t\t\t\t\t<li> {{_(\"Interviewers\")}}: </li>\n\t\t\t\t\t{% for entry in doc.interviewers %}\n\t\t\t\t\t\t<ul>\n\t\t\t\t\t\t\t<li>{{ entry.user }}</li>\n\t\t\t\t\t\t</ul>\n\t\t\t\t\t{% endfor %}\n\t\t\t\t\t<li>{{ _(\"Interview Document\") }}: {{ frappe.utils.get_link_to_form(doc.doctype, doc.name) }}</li>\n\t\t\t\t</ul>\n\t\t\t</div>\n\t\t</td>\n\t\t<td width=\"15\"></td>\n\t</tr>\n\t<tr height=\"10\"></tr>\n</table>\n",
+  "module": "SADC Custom",
+  "name": "Exit Interview Scheduled",
+  "recipients": [
+   {
+    "receiver_by_document_field": "email"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 1,
+  "subject": "Exit Interview Scheduled: {{ doc.name }}"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "condition": "doc.status == \"Received\" or doc.status == \"Partially Received\"",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Material Request",
+  "enabled": 1,
+  "event": "Value Change",
+  "is_standard": 1,
+  "message": "<b>Material Request Type</b>: {{ doc.material_request_type }}<br>\n<b>Company</b>: {{ doc.company }}\n\n<h3>Order Summary</h3>\n\n<table border=2 >\n    <tr align=\"center\">\n        <th>Item Name</th>\n        <th>Received Quantity</th>\n    </tr>\n    {% for item in doc.items %}\n        {% if frappe.utils.flt(item.received_qty, 2) > 0.0 %}\n            <tr align=\"center\">\n                <td>{{ item.item_code }}</td>\n                <td>{{ frappe.utils.flt(item.received_qty, 2) }}</td>\n            </tr>\n        {% endif %}\n    {% endfor %}\n</table>",
+  "module": "SADC Custom",
+  "name": "Material Request Receipt Notification",
+  "recipients": [
+   {}
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "{{ doc.name }} has been received",
+  "value_changed": "status"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "condition": "doc.auto_created",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Fiscal Year",
+  "enabled": 1,
+  "event": "New",
+  "is_standard": 1,
+  "message": "<h3>{{_(\"Fiscal Year\")}}</h3>\n\n<p>{{ _(\"New fiscal year created :- \") }} {{ doc.name }}</p>",
+  "module": "SADC Custom",
+  "name": "Notification for new fiscal year",
+  "recipients": [
+   {},
+   {}
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Notification for new fiscal year {{ doc.name }}"
+ },
+ {
+  "attach_print": 1,
+  "channel": "Email",
+  "condition": "doc.workflow_state==\"Pending\" or doc.workflow_state==\"Reviewed\"",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Sales Order",
+  "enabled": 0,
+  "event": "Save",
+  "is_standard": 0,
+  "message": "\n    <div class=\"container\" style=\" padding: 20px;background-color: #fff;margin: 20px auto;border-radius: 8px;box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);max-width: 600px;\">\n        <h1 style=\"color: #333;\">Approval Needed: Proforma Invoice {{ doc.name }}</h1>\n       \n        <p>I hope this email finds you well.</p>\n        <p>We have generated a new Proforma Invoice that requires your approval. Below are the details:</p>\n        <div class=\"details\" style=\"margin: 20px 0;padding: 10px;background-color: #f9f9f9;border-left: 5px solid #007BFF;\">\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Proforma Invoice:</strong> {{ doc.name }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Customer:</strong> {{ doc.customer_name }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Invoice Date:</strong> {{ doc.transaction_date }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Due Date:</strong> {{ doc.payment_schedule[0].due_date }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Total Amount:</strong> {{ doc.grand_total }}</p>\n        </div>\n        <p style=\"color: #555;\">You can review the detailed Proforma Invoice by clicking {{ frappe.utils.get_link_to_form(doc.doctype, doc.name) }}.</p>\n        <p style=\"color: #555;\">Please log in to ERPNext and review the invoice at your earliest convenience. If you have any questions or need further information, do not hesitate to contact us.</p>\n        <p style=\"color: #555;\">Thank you for your prompt attention to this matter.</p>\n        <p style=\"color: #555;\">Best regards,</p>\n        \n        <div class=\"footer\" style=\"margin-top: 20px;padding-top: 10px;border-top: 1px solid #ddd;color: #999;font-size: 0.9em;\">\n            <p>This is an automated notification from BOTNext ERP.</p>\n        </div>\n    </div>\n    <a href=\"{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}?action=Approve\" style=\"padding: 10px; background-color: #008CBA; color: white; text-decoration: none;\">Approve</a>\n            <a href=\"{{ frappe.utils.get_url_to_form(doc.doctype, doc.name) }}?action=Reject\" style=\"padding: 10px; background-color: #f44336; color: white; text-decoration: none;\">Reject</a>\n",
+  "message_type": "Markdown",
+  "module": "SADC Custom",
+  "name": "Proforma Email Notficaiton",
+  "print_format": "SADC Proforma Invoice",
+  "recipients": [
+   {
+    "receiver_by_role": "Financial Manager"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Approval Needed: Proforma Invoice {{ doc.name }}"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Sales Order",
+  "enabled": 1,
+  "event": "New",
+  "is_standard": 1,
+  "message": "<p>Hi this is an automated notification from system \nPlease review and approve the attached docuemnt. \nThanks </p>\n",
+  "message_type": "Markdown",
+  "module": "SADC Custom",
+  "name": "Proforma Email Notification",
+  "send_system_notification": 1,
+  "send_to_all_assignees": 1,
+  "sender": "System - SADCO",
+  "sender_email": "sadco@botsolutions.tech",
+  "subject": "New {{doc.doctype}} {{ doc.name }} For Approval",
+  "value_changed": "workflow_state"
+ },
+ {
+  "attach_print": 0,
+  "channel": "System Notification",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Sales Order",
+  "enabled": 0,
+  "event": "Save",
+  "is_standard": 0,
+  "message": "<p><b>Sales Invoice Projected with Status</b>: {{ doc.status }}<br>\n<b>Company</b>: {{ doc.company }}</p>\n\n<h3>Invoice Summary</h3>\n\n<table border=2 >\n    <tr align=\"center\">\n        <th>Item Name</th>\n        <th>Received Quantity</th>\n    </tr>\n    {% for item in doc.items %}\n        {% if frappe.utils.flt(item.received_qty, 2) > 0.0 %}\n            <tr align=\"center\">\n                <td>{{ item.item_code }}</td>\n                <td>{{ frappe.utils.flt(item.received_qty, 2) }}</td>\n            </tr>\n        {% endif %}\n    {% endfor %}\n</table>\n",
+  "message_type": "Markdown",
+  "module": "SADC Custom",
+  "name": "Proforma System Notification",
+  "recipients": [
+   {
+    "receiver_by_role": "Financial Manager"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "New Proforma {{ doc.name }} received for Approval"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "condition": "doc.docstatus==1",
+  "date_changed": "bonus_payment_date",
+  "days_in_advance": 14,
+  "doctype": "Notification",
+  "document_type": "Retention Bonus",
+  "enabled": 1,
+  "event": "Days Before",
+  "is_standard": 1,
+  "message": "<p>{{ _(\"Hello\") }},</p>\n\n<p> {{ _(\"Retention Bonus for\") }} {{ doc.employee_name }} {{ _(\"due on\") }} {{ doc.bonus_payment_date }}</p>",
+  "module": "SADC Custom",
+  "name": "Retention Bonus",
+  "recipients": [
+   {}
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Retention Bonus alert for {{ doc.employee }}"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Sales Invoice",
+  "enabled": 0,
+  "event": "Save",
+  "is_standard": 0,
+  "message": "\n    <div class=\"container\" style=\" padding: 20px;background-color: #fff;margin: 20px auto;border-radius: 8px;box-shadow: 0 0 10px rgba(0, 0, 0, 0.1);max-width: 600px;\">\n        <h1 style=\"color: #333;\">Approval Needed: Sales Invoice {{ doc.name }}</h1>\n       \n        <p>I hope this email finds you well.</p>\n        <p>We have generated a new Sales Invoice that requires your approval. Below are the details:</p>\n        <div class=\"details\" style=\"margin: 20px 0;padding: 10px;background-color: #f9f9f9;border-left: 5px solid #007BFF;\">\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Sales Invoice:</strong> {{ doc.name }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Customer:</strong> {{ doc.customer_name }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Invoice Date:</strong> {{ doc.posting_date }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Due Date:</strong> {{ doc.payment_schedule[0].due_date }}</p>\n            <p style=\"margin: 5px 0;color: #555;\"><strong>Total Amount:</strong> {{ doc.grand_total }}</p>\n        </div>\n        <p style=\"color: #555;\">You can review the detailed Sales Invoice by clicking {{ frappe.utils.get_link_to_form(doc.doctype, doc.name) }}.</p>\n        <p style=\"color: #555;\">Please log in to ERPNext and review the invoice at your earliest convenience. If you have any questions or need further information, do not hesitate to contact us.</p>\n        <p style=\"color: #555;\">Thank you for your prompt attention to this matter.</p>\n        <p style=\"color: #555;\">Best regards,</p>\n        \n        <div class=\"footer\" style=\"margin-top: 20px;padding-top: 10px;border-top: 1px solid #ddd;color: #999;font-size: 0.9em;\">\n            <p>This is an automated notification from BOTNext ERP.</p>\n        </div>\n    </div>\n",
+  "message_type": "Markdown",
+  "module": "SADC Custom",
+  "name": "Sales Invoice Email Notification",
+  "recipients": [
+   {
+    "receiver_by_role": "Financial Manager"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Approval Needed: Sales Invoice {{ doc.name }}"
+ },
+ {
+  "attach_print": 0,
+  "channel": "System Notification",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Sales Invoice",
+  "enabled": 1,
+  "event": "Save",
+  "is_standard": 1,
+  "message": "<b>Sales Invoice Projected with Status</b>: {{ doc.status }}<br>\n<b>Company</b>: {{ doc.company }}\n\n<h3>Invoice Summary</h3>\n\n<table border=2 >\n    <tr align=\"center\">\n        <th>Item Name</th>\n        <th>Received Quantity</th>\n    </tr>\n    {% for item in doc.items %}\n        {% if frappe.utils.flt(item.received_qty, 2) > 0.0 %}\n            <tr align=\"center\">\n                <td>{{ item.item_code }}</td>\n                <td>{{ frappe.utils.flt(item.received_qty, 2) }}</td>\n            </tr>\n        {% endif %}\n    {% endfor %}\n</table>",
+  "message_type": "Markdown",
+  "module": "SADC Custom",
+  "name": "Sales Invoice Notification",
+  "recipients": [
+   {
+    "receiver_by_role": "Financial Manager"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "{{ doc.name }} has been received"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Training Result",
+  "enabled": 1,
+  "event": "Submit",
+  "is_standard": 1,
+  "message": "<h3>{{_(\"Training Event\")}}</h3>\n<p>{{ message }}</p>\n\n<h4>{{_(\"Details\")}}</h4>\n{{_(\"Event Name\")}}: <a href=\"{{ event_link }}\">{{ name }}</a>\n<br>{{_(\"Event Location\")}}: {{ location }}\n<br>{{_(\"Start Time\")}}: {{ start_time }}\n<br>{{_(\"End Time\")}}: {{ end_time }}\n<br>{{_(\"Attendance\")}}: {{ attendance }}\n",
+  "module": "SADC Custom",
+  "name": "Training Feedback",
+  "recipients": [
+   {}
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Please Share your Feedback For {{ doc.training_event }}"
+ },
+ {
+  "attach_print": 0,
+  "channel": "Email",
+  "days_in_advance": 0,
+  "doctype": "Notification",
+  "document_type": "Training Event",
+  "enabled": 1,
+  "event": "Submit",
+  "is_standard": 1,
+  "message": "<table class=\"panel-header\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n    <tr height=\"10\"></tr>\n    <tr>\n        <td width=\"15\"></td>\n        <td>\n            <div class=\"text-medium text-muted\">\n                <span>{{_(\"Training Event:\")}} {{ doc.event_name }}</span>\n            </div>\n        </td>\n        <td width=\"15\"></td>\n    </tr>\n    <tr height=\"10\"></tr>\n</table>\n\n<table class=\"panel-body\" border=\"0\" cellpadding=\"0\" cellspacing=\"0\" width=\"100%\">\n    <tr height=\"10\"></tr>\n    <tr>\n        <td width=\"15\"></td>\n        <td>\n            <div>\n                {{ doc.introduction }}\n                <ul class=\"list-unstyled\" style=\"line-height: 1.7\">\n                    <li>{{_(\"Event Location\")}}: <b>{{ doc.location }}</b></li>\n                    {% set start = frappe.utils.get_datetime(doc.start_time) %}\n                    {% set end = frappe.utils.get_datetime(doc.end_time) %}\n                    {% if start.date() == end.date() %}\n                        <li>{{_(\"Date\")}}: <b>{{ start.strftime(\"%A, %d %b %Y\") }}</b></li>\n                        <li>\n                            {{_(\"Timing\")}}: <b>{{ start.strftime(\"%I:%M %p\") + ' to ' + end.strftime(\"%I:%M %p\") }}</b>\n                        </li>\n                    {% else %}\n                        <li>\n                            {{_(\"Start Time\")}}: <b>{{ start.strftime(\"%A, %d %b %Y at %I:%M %p\") }}</b>\n                        </li>\n                        <li>{{_(\"End Time\")}}: <b>{{ end.strftime(\"%A, %d %b %Y at %I:%M %p\") }}</b></li>\n                    {% endif %}\n                    <li>{{ _(\"Event Link\") }}: {{ frappe.utils.get_link_to_form(doc.doctype, doc.name) }}</li>\n                    {% if doc.is_mandatory %}\n                        <li>{{ _(\"Note: This Training Event is mandatory\") }}</li>\n                    {% endif %}\n                </ul>\n            </div>\n        </td>\n        <td width=\"15\"></td>\n    </tr>\n    <tr height=\"10\"></tr>\n</table>",
+  "module": "SADC Custom",
+  "name": "Training Scheduled",
+  "recipients": [
+   {
+    "receiver_by_document_field": "employee_emails"
+   }
+  ],
+  "send_system_notification": 0,
+  "send_to_all_assignees": 0,
+  "subject": "Training Scheduled: {{ doc.name }}"
+ }
+]

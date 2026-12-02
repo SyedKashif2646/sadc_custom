@@ -1,0 +1,13 @@
+--- upstream/ksa_compliance/output_models/e_invoice_output_model.py
++++ site/ksa_compliance/output_models/e_invoice_output_model.py
+@@ -1081,6 +1081,10 @@
+                                 xml_name="billing_reference_id",
+                                 rules=["BG-3", "BT-25", "BR-55", "BR-KSA-56", "BR-KSA-F-06"],
+                                 parent="invoice")
++            billing_ref = self.result.get("invoice", {}).get("billing_reference_id")
++            self.result.setdefault("invoice", {})["billing_references"] = (
++                [billing_ref] if billing_ref else []
++            )
+ 
+         # FIXME: Contracting (contract ID)
+         if self.sales_invoice_doc.get("contract_id"):

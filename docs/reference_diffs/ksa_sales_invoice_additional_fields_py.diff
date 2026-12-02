@@ -1,0 +1,97 @@
+--- upstream/ksa_compliance/ksa_compliance/doctype/sales_invoice_additional_fields/sales_invoice_additional_fields.py
++++ site/ksa_compliance/ksa_compliance/doctype/sales_invoice_additional_fields/sales_invoice_additional_fields.py
+@@ -9,6 +9,7 @@
+ from typing import cast, Optional, Literal
+ 
+ import frappe
++from frappe import _, msgprint, throw
+ import frappe.utils.background_jobs
+ import pyqrcode
+ from erpnext.accounts.doctype.pos_invoice.pos_invoice import POSInvoice
+@@ -409,19 +410,79 @@
+                      title=_("This Action Is Not Allowed"))
+ 
+ 
++# @frappe.whitelist()
++# def download_xml(id: str):
++#     """
++#     Frappe doesn't know how to display an XML field without escaping it, so we made the field hidden. The only way
++#     for users to view the XML is to download it through this endpoint
++#     """
++#     siaf = cast(SalesInvoiceAdditionalFields, frappe.get_doc('Sales Invoice Additional Fields', id))
++
++#     # Reference: https://frappeframework.com/docs/user/en/python-api/response
++#     frappe.response.filename = siaf.name + '.xml'
++#     frappe.response.filecontent = siaf.get_signed_xml()
++#     frappe.response.type = "download"
++#     frappe.response.display_content_as = "attachment"
++import json
++# import frappe
++# from typing import cast
++from frappe import _, msgprint
+ @frappe.whitelist()
+ def download_xml(id: str):
+-    """
+-    Frappe doesn't know how to display an XML field without escaping it, so we made the field hidden. The only way
+-    for users to view the XML is to download it through this endpoint
+-    """
++    frappe.msgprint("Starting the XML download process.")
++
+     siaf = cast(SalesInvoiceAdditionalFields, frappe.get_doc('Sales Invoice Additional Fields', id))
+ 
+-    # Reference: https://frappeframework.com/docs/user/en/python-api/response
+-    frappe.response.filename = siaf.name + '.xml'
+-    frappe.response.filecontent = siaf.get_signed_xml()
++    # Generate the XML content
++    xml_content = siaf.get_signed_xml()
++    if not xml_content:
++        frappe.throw(_("No XML content found to download."))
++    
++    frappe.msgprint("XML content successfully retrieved.")
++    
++    # Define the file name
++    file_name = siaf.name + '.xml'
++
++    # Check if the file is already attached to the Sales Invoice
++    existing_file = frappe.db.exists("File", {
++        "file_name": file_name,
++        "attached_to_doctype": "Sales Invoice",
++        "attached_to_name": siaf.sales_invoice
++    })
++
++    if existing_file:
++        # If the file is already attached, send a message and skip attachment
++        frappe.msgprint(_("The XML file '{}' is already attached to the Sales Invoice.").format(file_name))
++    else:
++        frappe.msgprint("Attaching the XML file to the Sales Invoice.")
++        # Attach the XML content to the document as a file
++        file_doc = frappe.get_doc({
++            "doctype": "File",
++            "file_name": file_name,
++            "attached_to_doctype": "Sales Invoice",
++            "attached_to_name": siaf.sales_invoice,
++            "is_private": 1,  # Set to 1 if you want it to be private, 0 if public
++            "content": xml_content
++        })
++
++        try:
++            file_doc.insert()
++            frappe.db.commit()  # Commit the transaction to save changes
++            frappe.msgprint(_("The XML file '{}' has been successfully attached to the Sales Invoice.").format(file_name))
++        except Exception as e:
++            frappe.log_error(message=str(e), title="XML File Attachment Error")
++            frappe.throw(_("An error occurred while attaching the XML file: {}").format(str(e)))
++
++    # Prepare the response for download
++    frappe.response.filename = file_name
++    frappe.response.filecontent = xml_content
+     frappe.response.type = "download"
+     frappe.response.display_content_as = "attachment"
++    
++    frappe.msgprint("XML download preparation completed.")
++    logger.info(f'XML download preparation completed.')
++
++
+ 
+ 
+ @frappe.whitelist()

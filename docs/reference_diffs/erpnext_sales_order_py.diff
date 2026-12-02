@@ -1,0 +1,11 @@
+--- upstream/erpnext/selling/doctype/sales_order/sales_order.py
++++ site/erpnext/selling/doctype/sales_order/sales_order.py
+@@ -46,7 +46,7 @@
+ 
+ 	def validate(self):
+ 		super().validate()
+-		self.validate_delivery_date()
++		# self.validate_delivery_date()
+ 		self.validate_proj_cust()
+ 		self.validate_po()
+ 		self.validate_uom_is_integer("stock_uom", "stock_qty")

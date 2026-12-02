@@ -1,0 +1,9 @@
+include README.md
+include LICENSE
+recursive-include sadc_custom/fixtures *.json
+recursive-include sadc_custom/data *.json
+recursive-include sadc_custom/public *.js
+include sadc_custom/modules.txt
+include sadc_custom/patches.txt
+recursive-include sadc_custom/templates *.xml
+recursive-include sadc_custom/sadc_custom/doctype *.json *.js

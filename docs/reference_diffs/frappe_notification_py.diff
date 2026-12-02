@@ -1,0 +1,13 @@
+--- upstream/frappe/email/doctype/notification/notification.py
++++ site/frappe/email/doctype/notification/notification.py
+@@ -134,8 +134,8 @@
+ 		if doc.get("_comments"):
+ 			context["comments"] = json.loads(doc.get("_comments"))
+ 
+-		if self.is_standard:
+-			self.load_standard_properties(context)
++		# if self.is_standard:
++		# 	self.load_standard_properties(context)
+ 		try:
+ 			if self.channel == "Email":
+ 				self.send_an_email(doc, context)

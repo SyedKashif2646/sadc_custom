@@ -10,13 +10,13 @@ from sadc_custom.sadc_custom.permissions import sync_proforma_invoice_creator
 # Fields that were added directly to ERPNext core DocType JSON before this app
 # existed. From v1.0 onwards this app owns them as Custom Fields instead, so the
 # core JSON no longer has to be patched.
+# NOTE: Sales Order.skip_delivery_note and Delivery Note.custom_dimensions_section
+# are standard ERPNext fields, so they are intentionally NOT listed here.
 CORE_FIELD_MIGRATIONS = [
 	("Sales Invoice", "sadc_ref_no"),
 	("Sales Invoice", "bank_term"),
 	("Sales Invoice", "bank_details"),
 	("Sales Order", "sadc_ref_no"),
-	("Sales Order", "skip_delivery_note"),
-	("Delivery Note", "custom_dimensions_section"),
 	# added in v1.1
 	("Sales Invoice", "customer_reference"),
 	("Sales Invoice", "company_cr"),

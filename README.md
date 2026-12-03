@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.1**
+- Version: **1.1.2**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -22,7 +22,7 @@ files and `bajrai_customizations` stays retired.
 | `fixtures/workflow.json` | 3 | Sales Order + Sales Invoice approval workflows (2 active, 1 inactive) |
 | `fixtures/workflow_state.json` | 6 | Draft / Pending / Reviewed / Approved / Rejected / Cancelled |
 | `fixtures/workflow_action_master.json` | 4 | Send for Approval / Review / Approve / Reject |
-| `fixtures/notification.json` | 11 | Proforma, Sales Invoice, Fiscal Year and HR notifications |
+| `fixtures/notification.json` | 5 | site level notifications; the other 6 come from ERPNext / HRMS themselves |
 | `fixtures/print_format.json` | 4 | SADC Sales Invoice, OLD QR, SADC Proforma Invoice, disabled draft |
 | `fixtures/client_script.json` | 1 | Sales Invoice list "Zatca Status" pill |
 | `data/proforma_invoice_creator_permissions.json` | 25 | role permissions, applied by a patch |

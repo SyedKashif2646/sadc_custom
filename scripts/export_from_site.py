@@ -92,6 +92,16 @@ SADC_PRINT_FORMATS = [
 ]
 
 SADC_CLIENT_SCRIPTS = ["Custom Zatca Status"]
+
+# Only site level notifications are shipped. The other six come from ERPNext /
+# HRMS themselves (they have a template module folder inside those apps).
+SADC_NOTIFICATIONS = [
+    "Proforma Email Notification",
+    "Proforma Email Notficaiton",
+    "Proforma System Notification",
+    "Sales Invoice Email Notification",
+    "Sales Invoice Notification",
+]
 SADC_ROLES = ["Proforma Invoice Creator"]
 SADC_WORKFLOWS = [
     "Proforma Invoice New WorkFlow",
@@ -166,10 +176,10 @@ def clean(value):
     return value
 
 
-def clean_doc(doc: dict, doctype: str) -> dict:
+def clean_doc(doc: dict, doctype: str, force_module: bool = True) -> dict:
     out = clean(doc)
     out["doctype"] = doctype
-    if "module" in doc:
+    if force_module and "module" in doc:
         out["module"] = MODULE
     for key, value in list(out.items()):
         if isinstance(value, list):
@@ -282,10 +292,16 @@ def main() -> None:
     )
 
     # --- notifications ------------------------------------------------------
+    # Keep the *original* module: Frappe imports
+    # <app>.<module>.notification.<name>.<name> on form load for standard
+    # notifications, so rewriting it to "SADC Custom" breaks the form.
     print("notifications")
     write_json(
         FIXTURES / "notification.json",
-        [clean_doc(get_doc("Notification", name), "Notification") for name in names("Notification")],
+        [
+            clean_doc(get_doc("Notification", name), "Notification", force_module=False)
+            for name in SADC_NOTIFICATIONS
+        ],
     )
 
     # --- print formats ------------------------------------------------------

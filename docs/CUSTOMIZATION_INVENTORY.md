@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.1.1**, built from the local site
+State of the `sadc_custom` app **v1.1.2**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -126,21 +126,44 @@ Role `Proforma Invoice Creator` is created by the app with 25 `Custom DocPerm` r
 (read on masters, create/write on Sales Order and Sales Invoice, no submit,
 create/submit on Sales Invoice Additional Fields).
 
-## Notifications (11)
+## Notifications
 
-| Notification | DocType | Event | Enabled |
-|---|---|---|---|
-| Proforma Email Notification | Sales Order | New | yes |
-| Proforma System Notification | Sales Order | Save | no |
-| Proforma Email Notficaiton | Sales Order | Save | no |
-| Sales Invoice Notification | Sales Invoice | Save | yes |
-| Sales Invoice Email Notification | Sales Invoice | Save | no |
-| Notification for new fiscal year | Fiscal Year | New | yes |
-| Material Request Receipt Notification | Material Request | Value Change | yes |
-| Exit Interview Scheduled | Exit Interview | Days Before | yes |
-| Retention Bonus | Retention Bonus | Days Before | yes |
-| Training Feedback | Training Result | Submit | yes |
-| Training Scheduled | Training Event | Submit | yes |
+The site has 11 notifications. **6 are shipped by ERPNext / HRMS themselves** and are
+not part of this app. The app ships the **5 site level** ones:
+
+| Notification | DocType | Event | Module | Standard | Enabled |
+|---|---|---|---|---|---|
+| Proforma Email Notification | Sales Order | New | Accounts | no | yes |
+| Proforma Email Notficaiton | Sales Order | Save | SADC Custom | no | no |
+| Proforma System Notification | Sales Order | Save | SADC Custom | no | no |
+| Sales Invoice Notification | Sales Invoice | Save | Accounts | no | yes |
+| Sales Invoice Email Notification | Sales Invoice | Save | SADC Custom | no | no |
+
+Kept with their own apps (not in fixtures):
+
+| Notification | App / Module |
+|---|---|
+| Notification for new fiscal year | ERPNext / Accounts |
+| Material Request Receipt Notification | ERPNext / Manufacturing |
+| Exit Interview Scheduled | HRMS / HR |
+| Retention Bonus | HRMS / Payroll |
+| Training Feedback | HRMS / HR |
+| Training Scheduled | HRMS / HR |
+
+**Why the module matters.** Frappe's `Notification.onload` calls
+`get_doc_module(module, doctype, name)` for `is_standard = 1` records and imports
+`<app>.<module>.notification.<name>.<name>`. While the fixtures set the module to
+`SADC Custom`, that import failed with::
+
+    ModuleNotFoundError: No module named 'sadc_custom.sadc_custom.notification'
+
+and the notification form could not be opened. The app now keeps the original
+modules and no longer ships the six app owned notifications.
+
+`Proforma Email Notification` and `Sales Invoice Notification` have **no template
+module** anywhere (they are site level records with module `Accounts`), so they
+carry `is_standard = 0` — otherwise the same import fails. This is repaired on
+existing sites by `patches/v1_1/fix_notification_modules.py`.
 
 ## Print formats (4)
 

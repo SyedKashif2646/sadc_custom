@@ -101,7 +101,19 @@ fixtures = [
 	},
 	{
 		"dt": "Notification",
-		"filters": [["module", "=", "SADC Custom"]],
+		"filters": [
+			[
+				"name",
+				"in",
+				[
+					"Proforma Email Notficaiton",
+					"Proforma Email Notification",
+					"Proforma System Notification",
+					"Sales Invoice Email Notification",
+					"Sales Invoice Notification",
+				],
+			]
+		],
 	},
 	{
 		"dt": "Print Format",

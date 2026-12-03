@@ -1,43 +1,54 @@
 [
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "ok-sign",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:23.094494",
   "name": "Approved",
   "style": "Success",
   "workflow_state_name": "Approved"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
-  "idx": 0,
+  "icon": null,
+  "modified": "2026-12-02 19:18:23.129368",
   "name": "Cancelled",
   "style": "Danger",
   "workflow_state_name": "Cancelled"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
-  "idx": 0,
+  "icon": null,
+  "modified": "2026-12-02 19:18:23.166787",
   "name": "Draft",
+  "style": null,
   "workflow_state_name": "Draft"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "question-sign",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:23.202406",
   "name": "Pending",
+  "style": null,
   "workflow_state_name": "Pending"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
   "icon": "remove",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:23.235133",
   "name": "Rejected",
   "style": "Danger",
   "workflow_state_name": "Rejected"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow State",
-  "idx": 0,
+  "icon": null,
+  "modified": "2026-12-02 19:18:23.268207",
   "name": "Reviewed",
   "style": "Inverse",
   "workflow_state_name": "Reviewed"

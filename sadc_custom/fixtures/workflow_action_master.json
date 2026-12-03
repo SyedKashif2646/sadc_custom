@@ -1,25 +1,29 @@
 [
  {
+  "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:22.761045",
   "name": "Approve",
   "workflow_action_name": "Approve"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:22.800797",
   "name": "Reject",
   "workflow_action_name": "Reject"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:22.841081",
   "name": "Review",
   "workflow_action_name": "Review"
  },
  {
+  "docstatus": 0,
   "doctype": "Workflow Action Master",
-  "idx": 0,
+  "modified": "2026-12-02 19:18:22.872450",
   "name": "Send for Approval",
   "workflow_action_name": "Send for Approval"
  }

@@ -37,7 +37,7 @@ DocType JSON (Frappe refuses to create a duplicate fieldname):
 | Sales Order | `sadc_ref_no`, `customer_reference`, `company_cr` |
 | Company | `company_cr` |
 
-`install.py` reads `fixtures/custom_field.json` (56 records) and aborts before
+`install.py` reads `fixtures/custom_field.json` (59 records) and aborts before
 writing anything if any of them is still a core `DocField`, printing the conflict
 list.
 

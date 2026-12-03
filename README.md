@@ -17,7 +17,7 @@ files and `bajrai_customizations` stays retired.
 
 | Component | Count | What it is |
 |---|---:|---|
-| `fixtures/custom_field.json` | **56** | every site owned custom field (`is_system_generated = 0`) |
+| `fixtures/custom_field.json` | **59** | every site owned custom field (`is_system_generated = 0`) |
 | `fixtures/property_setter.json` | **158** | layouts, hidden/print flags, rounding, naming series, default print formats |
 | `fixtures/workflow.json` | 3 | Sales Order + Sales Invoice approval workflows (2 active, 1 inactive) |
 | `fixtures/workflow_state.json` | 6 | Draft / Pending / Reviewed / Approved / Rejected / Cancelled |
@@ -43,8 +43,8 @@ Exact core diffs that were ported: [`docs/reference_diffs/`](docs/reference_diff
 ## Ownership rule (important for upgrades)
 
 ```text
-Custom Field.is_system_generated = 0   ->  shipped by sadc_custom (56)
-Custom Field.is_system_generated = 1   ->  created by ksa_compliance / hrms (80)
+Custom Field.is_system_generated = 0   ->  shipped by sadc_custom (59)
+Custom Field.is_system_generated = 1   ->  created by ksa_compliance / hrms (77)
 ```
 
 Only site owned fields are bundled. Duplicating app generated fields would

@@ -21,10 +21,10 @@ Custom Field.is_system_generated = 0  ->  shipped by sadc_custom
 Custom Field.is_system_generated = 1  ->  created by ksa_compliance / hrms
 ```
 
-The site has 136 custom fields: **56 site owned** (bundled here) and **80 app
+The site has 136 custom fields: **59 site owned** (bundled here) and **77 app
 generated** (left with the owning app).
 
-## Custom fields (56)
+## Custom fields (59)
 
 | DocType | Count | Fields |
 |---|---:|---|
@@ -41,8 +41,14 @@ generated** (left with the owning app).
 | Company | 1 | `company_cr` |
 | Contact | 1 | `is_billing_contact` |
 | Mode of Payment | 1 | `custom_zatca_payment_means_code` |
+| Print Settings | 3 | `compact_item_print`, `print_taxes_with_zero_amount`, `print_uom_after_quantity` |
 
 Notes:
+
+- The 3 `Print Settings` toggles were created by **ksa_compliance 0.35** on live and
+  are not created by 0.63 anymore. They are shipped here so a migrated / rebuilt
+  site keeps the same print options. Harmless if KSA starts creating them again —
+  the fixture updates the same records.
 
 - `Sales Invoice.custom_return_reason` label is **Return/Debit Reason** (KSA renamed
   it in 0.4x; live still shows "Return Reason").

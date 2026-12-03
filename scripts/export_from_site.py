@@ -1,31 +1,35 @@
 #!/usr/bin/env python3
 """
-Export SADC-specific customizations from a live Frappe/ERPNext site into this app's
-fixtures folder.
+Export the SADC customisations from a Frappe/ERPNext site into this app.
 
-READ ONLY. This script only performs GET requests. It never writes to the site.
+READ ONLY. Only GET requests are made; nothing is written to the site.
 
 Usage (PowerShell):
-    $env:SADC_SITE="https://sadc.metadaftr.com"
+    $env:SADC_SITE="http://172.28.89.82:8001"
     $env:SADC_API_KEY="<key>"
     $env:SADC_API_SECRET="<secret>"
     python scripts/export_from_site.py
 
-What is exported:
-    fixtures/custom_field.json            SADC owned custom fields (allow-list below)
-    fixtures/property_setter.json         field/layout/print/label customisations
-    fixtures/workflow.json                approval workflows
-    fixtures/workflow_state.json          workflow state master
-    fixtures/workflow_action_master.json  workflow action master
-    fixtures/notification.json            notifications
-    fixtures/print_format.json            SADC print formats
-    fixtures/client_script.json           client scripts
-    fixtures/role.json                    SADC role(s)
-    data/proforma_invoice_creator_permissions.json   role permissions (applied by patch)
+What is exported
+----------------
+fixtures/custom_field.json            every Custom Field with is_system_generated = 0
+                                      (site owned). Fields created by ksa_compliance /
+                                      hrms are skipped so app upgrades cannot clash.
+fixtures/property_setter.json         all site level property setters
+fixtures/workflow.json                approval workflows
+fixtures/workflow_state.json          workflow state master
+fixtures/workflow_action_master.json  workflow action master
+fixtures/notification.json            notifications
+fixtures/print_format.json            SADC print formats (forced to standard = No)
+fixtures/client_script.json           client scripts
+data/proforma_invoice_creator_permissions.json   role permissions (applied by a patch)
 
-Anything owned by ksa_compliance / hrms is intentionally NOT bundled, those apps
-re-create their own fields on migrate and bundling them here would cause conflicts
-on app upgrades.
+optional_fixtures/custom_field_core_overlap.json
+    The two fields that are still patched into ERPNext core DocType JSON on the
+    current server (Sales Order.skip_delivery_note, Delivery
+    Note.custom_dimensions_section). They are NOT loaded automatically because
+    they would collide with the core DocField. Copy this file into fixtures/
+    only after the core JSON has been reverted - see docs/MIGRATION_RUNBOOK.md.
 """
 
 from __future__ import annotations
@@ -41,6 +45,7 @@ import urllib.request
 APP_ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP_PKG = APP_ROOT / "sadc_custom"
 FIXTURES = APP_PKG / "fixtures"
+OPTIONAL = APP_ROOT / "optional_fixtures"
 DATA = APP_PKG / "data"
 
 MODULE = "SADC Custom"
@@ -62,24 +67,21 @@ DROP_KEYS = {
     "_user_tags", "_comments", "_assign", "_liked_by",
     "lft", "rgt", "old_parent", "parent", "parenttype", "parentfield",
 }
+CHILD_DROP_KEYS = DROP_KEYS | {"name", "doctype", "docstatus", "modified", "idx"}
 
-# DocTypes whose custom fields belong to SADC (not to ksa_compliance / hrms).
-SADC_CUSTOM_FIELDS = {
-    "Sales Invoice": [
-        "sadc_ref_no", "bank_term", "bank_details", "custom_return_reason",
-        "custom_section_break_becvo", "workflow_state",
-    ],
-    "Sales Order": ["sadc_ref_no", "skip_delivery_note", "workflow_state"],
-    "Delivery Note": ["custom_dimensions_section"],
-    "Contact": ["is_billing_contact"],
-    "Print Settings": [
-        "compact_item_print", "print_taxes_with_zero_amount", "print_uom_after_quantity",
-    ],
-}
+CF_FIELDS = [
+    "name", "dt", "fieldname", "label", "fieldtype", "options", "insert_after",
+    "hidden", "read_only", "reqd", "print_hide", "in_list_view", "default",
+    "depends_on", "mandatory_depends_on", "description", "unique", "no_copy",
+    "allow_on_submit", "collapsible", "translatable", "length", "precision",
+    "module", "is_system_generated",
+]
 
-# Property setters are site level customisations. These two doctypes are excluded:
-#  - Unicommerce Shipment Manifest: leftover of an app that is no longer installed
-#  - Sales Invoice Additional Fields: owned by ksa_compliance
+PS_FIELDS = [
+    "name", "doc_type", "field_name", "property", "value", "property_type",
+    "doctype_or_field", "row_name", "module",
+]
+
 PS_EXCLUDE_DOCTYPES = {"Unicommerce Shipment Manifest", "Sales Invoice Additional Fields"}
 
 SADC_PRINT_FORMATS = [
@@ -91,77 +93,23 @@ SADC_PRINT_FORMATS = [
 
 SADC_CLIENT_SCRIPTS = ["Custom Zatca Status"]
 SADC_ROLES = ["Proforma Invoice Creator"]
-SADC_WORKFLOWS = ["Proforma Invoice New WorkFlow", "Sales Invoice Workflow", "Proforma Workflow"]
+SADC_WORKFLOWS = [
+    "Proforma Invoice New WorkFlow",
+    "Sales Invoice Workflow",
+    "Proforma Workflow",
+]
 
-
-def call(method: str, **params) -> dict:
-    url = f"{SITE}/api/method/{method}"
-    if params:
-        url += "?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(url, headers=HEADERS)
-    with urllib.request.urlopen(req, timeout=60) as resp:
-        payload = json.loads(resp.read().decode("utf-8"))
-    return payload.get("message", payload)
-
-
-def get_all(doctype: str, filters: list | None = None, order_by: str = "name asc",
-            fields: list | None = None) -> list[dict]:
-    # Only ask for real columns. Fetching full docs happens per record below.
-    fields = fields or ["name"]
-    params = {
-        "doctype": doctype,
-        "fields": json.dumps(fields),
-        "limit_page_length": 1000,
-        "order_by": order_by,
-    }
-    if filters:
-        params["filters"] = json.dumps(filters)
-    rows = call("frappe.client.get_list", **params)
-    return rows
-
-
-def get_doc(doctype: str, name: str) -> dict:
-    return call("frappe.client.get", doctype=doctype, name=name)
-
-
-def clean(value):
-    if isinstance(value, dict):
-        return {
-            k: clean(v)
-            for k, v in value.items()
-            if k not in DROP_KEYS and v not in ("", None, [], {})
-        }
-    if isinstance(value, list):
-        return [clean(v) for v in value]
-    return value
-
-
-CHILD_DROP_KEYS = DROP_KEYS | {"name", "doctype", "docstatus", "modified", "idx"}
-
-
-def clean_doc(doc: dict, doctype: str) -> dict:
-    out = clean(doc)
-    out["doctype"] = doctype
-    if "module" in doc:
-        out["module"] = MODULE
-    # child tables must not carry names / parent pointers (same as Frappe's own
-    # fixtures exporter), otherwise re-importing a fixture collides with the
-    # hash names already stored in the database.
-    for _, value in list(out.items()):
-        if isinstance(value, list):
-            out[_] = [
-                {k: v for k, v in row.items() if k not in CHILD_DROP_KEYS}
-                for row in value
-                if isinstance(row, dict)
-            ]
-    return out
-
+# Fields still living inside ERPNext core DocType JSON. Exported to
+# optional_fixtures/ only (never loaded automatically).
+CORE_OVERLAP_FIELDS = [
+    ("Sales Order", "skip_delivery_note"),
+    ("Delivery Note", "custom_dimensions_section"),
+]
 
 DOCFIELD_TO_CUSTOM_FIELD = {
     "label": "label",
     "fieldtype": "fieldtype",
     "options": "options",
-    "insert_after": "insert_after",
     "read_only": "read_only",
     "hidden": "hidden",
     "print_hide": "print_hide",
@@ -177,21 +125,97 @@ DOCFIELD_TO_CUSTOM_FIELD = {
     "collapsible": "collapsible",
     "length": "length",
     "precision": "precision",
-    "fetch_from": "fetch_from",
-    "fetch_if_empty": "fetch_if_empty",
-    "translatable": "translatable",
 }
 
 
-def synth_custom_field(dt: str, fieldname: str, docfield: dict) -> dict:
-    """Build a Custom Field record for a field that currently lives directly in a
-    core DocType JSON. This is what lets the app ship the field without patching
-    ERPNext core files."""
-    cf = {
+def call(method: str, **params) -> dict:
+    url = f"{SITE}/api/method/{method}"
+    if params:
+        url += "?" + urllib.parse.urlencode(params)
+    req = urllib.request.Request(url, headers=HEADERS)
+    with urllib.request.urlopen(req, timeout=90) as resp:
+        payload = json.loads(resp.read().decode("utf-8"))
+    return payload.get("message", payload)
+
+
+def get_doc(doctype: str, name: str) -> dict:
+    return call("frappe.client.get", doctype=doctype, name=name)
+
+
+def names(doctype: str, filters: list | None = None) -> list[str]:
+    params = {
+        "doctype": doctype,
+        "fields": json.dumps(["name"]),
+        "limit_page_length": 1000,
+        "order_by": "name asc",
+    }
+    if filters:
+        params["filters"] = json.dumps(filters)
+    return [row["name"] for row in call("frappe.client.get_list", **params)]
+
+
+def clean(value):
+    if isinstance(value, dict):
+        return {
+            k: clean(v)
+            for k, v in value.items()
+            if k not in DROP_KEYS and v not in ("", None, [], {})
+        }
+    if isinstance(value, list):
+        return [clean(v) for v in value]
+    return value
+
+
+def clean_doc(doc: dict, doctype: str) -> dict:
+    out = clean(doc)
+    out["doctype"] = doctype
+    if "module" in doc:
+        out["module"] = MODULE
+    for key, value in list(out.items()):
+        if isinstance(value, list):
+            out[key] = [
+                {k: v for k, v in row.items() if k not in CHILD_DROP_KEYS}
+                for row in value
+                if isinstance(row, dict)
+            ]
+    return out
+
+
+def write_json(path: pathlib.Path, rows: list[dict]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
+    text = json.dumps(rows, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
+    path.write_text(text, encoding="utf-8")
+    print(f"  {path.relative_to(APP_ROOT)}  ({len(rows)} records, {len(text)/1024:.1f} KB)")
+
+
+def fetch_custom_fields() -> list[dict]:
+    filters = [["is_system_generated", "=", 0]]
+    try:
+        params = {
+            "doctype": "Custom Field",
+            "fields": json.dumps(CF_FIELDS),
+            "filters": json.dumps(filters),
+            "limit_page_length": 1000,
+            "order_by": "dt asc, idx asc",
+        }
+        return call("frappe.client.get_list", **params)
+    except urllib.error.HTTPError:
+        rows = [get_doc("Custom Field", name) for name in names("Custom Field")]
+        return [row for row in rows if not int(row.get("is_system_generated") or 0)]
+
+
+def synth_core_field(doctype: str, fieldname: str) -> dict:
+    meta = get_doc("DocType", doctype)
+    order = [f.get("fieldname") for f in meta.get("fields", [])]
+    docfield = next((f for f in meta.get("fields", []) if f.get("fieldname") == fieldname), None)
+    if not docfield:
+        raise SystemExit(f"{doctype}.{fieldname} not found")
+
+    record = {
         "doctype": "Custom Field",
-        "name": f"{dt}-{fieldname}",
+        "name": f"{doctype}-{fieldname}",
         "module": MODULE,
-        "dt": dt,
+        "dt": doctype,
         "fieldname": fieldname,
         "label": docfield.get("label") or (
             "" if docfield.get("fieldtype") in ("Section Break", "Column Break", "Tab Break")
@@ -203,135 +227,114 @@ def synth_custom_field(dt: str, fieldname: str, docfield: dict) -> dict:
             continue
         value = docfield.get(src)
         if value not in (None, "", 0, []):
-            cf[dst] = value
-    return clean(cf)
+            record[dst] = value
 
-
-def write_json(name: str, rows: list[dict]) -> None:
-    FIXTURES.mkdir(parents=True, exist_ok=True)
-    path = FIXTURES / name
-    text = json.dumps(rows, indent=1, sort_keys=True, ensure_ascii=False) + "\n"
-    path.write_text(text, encoding="utf-8")
-    print(f"  {path.relative_to(APP_ROOT)}  ({len(rows)} records, {len(text)/1024:.1f} KB)")
+    index = order.index(fieldname) if fieldname in order else -1
+    previous = next((order[i] for i in range(index - 1, -1, -1) if order[i]), None)
+    if previous:
+        record["insert_after"] = previous
+    return clean(record)
 
 
 def main() -> None:
     print(f"Reading from {SITE} (read only) ...")
 
-    # --- custom fields -----------------------------------------------------
-    cf_rows = []
-    for dt, fieldnames in SADC_CUSTOM_FIELDS.items():
-        meta = call("frappe.client.get", doctype="DocType", name=dt)
-        docfields = {f.get("fieldname"): f for f in meta.get("fields", [])}
-        field_order = [f.get("fieldname") for f in meta.get("fields", [])]
-        for fn in fieldnames:
-            name = f"{dt}-{fn}"
-            try:
-                cf_rows.append(clean_doc(get_doc("Custom Field", name), "Custom Field"))
-            except urllib.error.HTTPError as exc:
-                if exc.code != 404:
-                    raise
-                docfield = docfields.get(fn)
-                if not docfield:
-                    print(f"  WARN {name}: neither Custom Field nor DocField found, skipped")
-                    continue
-                print(f"  note: {name} lives in core DocType -> exported as Custom Field")
-                record = synth_custom_field(dt, fn, docfield)
-                if not record.get("insert_after") and fn in field_order:
-                    index = field_order.index(fn)
-                    previous = next(
-                        (field_order[i] for i in range(index - 1, -1, -1) if field_order[i]),
-                        None,
-                    )
-                    if previous:
-                        record["insert_after"] = previous
-                cf_rows.append(record)
+    # --- custom fields (site owned only) -----------------------------------
+    cf_rows = [clean_doc(row, "Custom Field") for row in fetch_custom_fields()]
     print("custom fields")
-    write_json("custom_field.json", cf_rows)
+    write_json(FIXTURES / "custom_field.json", cf_rows)
 
-    # --- property setters --------------------------------------------------
+    # --- property setters ---------------------------------------------------
     ps_rows = []
-    for row in get_all("Property Setter", order_by="name asc", fields=["name", "doc_type"]):
+    for row in call(
+        "frappe.client.get_list",
+        doctype="Property Setter",
+        fields=json.dumps(PS_FIELDS),
+        limit_page_length=1000,
+        order_by="name asc",
+    ):
         if row.get("doc_type") in PS_EXCLUDE_DOCTYPES:
             continue
         ps_rows.append(clean_doc(get_doc("Property Setter", row["name"]), "Property Setter"))
     print("property setters")
-    write_json("property_setter.json", ps_rows)
+    write_json(FIXTURES / "property_setter.json", ps_rows)
 
-    # --- workflows ---------------------------------------------------------
-    wf_rows = []
-    for name in SADC_WORKFLOWS:
-        wf_rows.append(clean_doc(get_doc("Workflow", name), "Workflow"))
+    # --- workflows ----------------------------------------------------------
     print("workflows")
-    write_json("workflow.json", wf_rows)
+    write_json(
+        FIXTURES / "workflow.json",
+        [clean_doc(get_doc("Workflow", name), "Workflow") for name in SADC_WORKFLOWS],
+    )
 
-    # --- workflow masters --------------------------------------------------
-    ws_rows = [clean_doc(get_doc("Workflow State", r["name"]), "Workflow State")
-               for r in get_all("Workflow State")]
+    # --- workflow masters ---------------------------------------------------
     print("workflow states")
-    write_json("workflow_state.json", ws_rows)
-
-    wa_rows = [clean_doc(get_doc("Workflow Action Master", r["name"]), "Workflow Action Master")
-               for r in get_all("Workflow Action Master")]
+    write_json(
+        FIXTURES / "workflow_state.json",
+        [clean_doc(get_doc("Workflow State", name), "Workflow State") for name in names("Workflow State")],
+    )
     print("workflow actions")
-    write_json("workflow_action_master.json", wa_rows)
+    write_json(
+        FIXTURES / "workflow_action_master.json",
+        [
+            clean_doc(get_doc("Workflow Action Master", name), "Workflow Action Master")
+            for name in names("Workflow Action Master")
+        ],
+    )
 
-    # --- notifications -----------------------------------------------------
-    nt_rows = []
-    for row in get_all("Notification", order_by="name asc"):
-        nt_rows.append(clean_doc(get_doc("Notification", row["name"]), "Notification"))
+    # --- notifications ------------------------------------------------------
     print("notifications")
-    write_json("notification.json", nt_rows)
+    write_json(
+        FIXTURES / "notification.json",
+        [clean_doc(get_doc("Notification", name), "Notification") for name in names("Notification")],
+    )
 
-    # --- print formats -----------------------------------------------------
-    # These are site level print formats, not files shipped in an app, so they
-    # must not be "standard" (standard formats are protected from editing and are
-    # re-exported to the module folder on save).
+    # --- print formats ------------------------------------------------------
+    # Site level formats, not files inside an app: they must stay editable.
+    print("print formats")
     pf_rows = []
     for name in SADC_PRINT_FORMATS:
         row = clean_doc(get_doc("Print Format", name), "Print Format")
         row["standard"] = "No"
         pf_rows.append(row)
-    print("print formats")
-    write_json("print_format.json", pf_rows)
+    write_json(FIXTURES / "print_format.json", pf_rows)
 
-    # --- client scripts ----------------------------------------------------
-    cs_rows = []
-    for name in SADC_CLIENT_SCRIPTS:
-        cs_rows.append(clean_doc(get_doc("Client Script", name), "Client Script"))
+    # --- client scripts -----------------------------------------------------
     print("client scripts")
-    write_json("client_script.json", cs_rows)
+    write_json(
+        FIXTURES / "client_script.json",
+        [clean_doc(get_doc("Client Script", name), "Client Script") for name in SADC_CLIENT_SCRIPTS],
+    )
 
-    # --- roles -------------------------------------------------------------
-    # The role is created by sadc_custom.sadc_custom.permissions.ensure_role()
-    # instead of being a fixture: fixture import deletes and re-inserts documents,
-    # and re-inserting a Role can drop the Has Role assignments of existing users.
-    print("roles: handled by install code, no fixture written")
-
-    # --- role permissions (applied by a patch, not a fixture) --------------
-    perm_fields = [
+    # --- role permissions (applied by a patch) ------------------------------
+    perm_flags = [
         "read", "write", "create", "submit", "cancel", "amend", "delete",
         "report", "export", "share", "print", "email", "select",
-        "set_user_permissions", "if_owner",
+        "set_user_permissions",
     ]
-    rows = get_all(
-        "Custom DocPerm",
-        filters=[["role", "in", SADC_ROLES]],
-        fields=["name", "parent", "permlevel", "role"],
+    rows = call(
+        "frappe.client.get_list",
+        doctype="Custom DocPerm",
+        fields=json.dumps(["name", "parent", "permlevel", "role"]),
+        filters=json.dumps([["role", "in", SADC_ROLES]]),
+        limit_page_length=1000,
     )
-    DATA.mkdir(parents=True, exist_ok=True)
-    # only export flags that are actually granted
     slim = []
     for row in rows:
         full = get_doc("Custom DocPerm", row["name"])
         out = {"parent": row["parent"], "permlevel": row.get("permlevel") or 0}
-        for f in perm_fields:
-            if full.get(f):
-                out[f] = 1
+        for flag in perm_flags:
+            if full.get(flag):
+                out[flag] = 1
         slim.append(out)
-    path = DATA / "proforma_invoice_creator_permissions.json"
-    path.write_text(json.dumps(slim, indent=1, sort_keys=True) + "\n", encoding="utf-8")
-    print(f"  {path.relative_to(APP_ROOT)}  ({len(slim)} permission rows)")
+    print("role permissions")
+    write_json(DATA / "proforma_invoice_creator_permissions.json", slim)
+
+    # --- optional: core fields that are still patched -----------------------
+    print("optional core-overlap fixture")
+    write_json(
+        OPTIONAL / "custom_field_core_overlap.json",
+        [synth_core_field(doctype, fieldname) for doctype, fieldname in CORE_OVERLAP_FIELDS],
+    )
 
     print("Done. Review the JSON, then commit the app.")
 

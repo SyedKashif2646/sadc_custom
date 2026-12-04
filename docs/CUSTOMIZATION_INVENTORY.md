@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.1.2**, built from the local site
+State of the `sadc_custom` app **v1.1.3**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -59,8 +59,12 @@ Notes:
   `Sales Invoice.custom_return_against_additional_references` uses
   `ZATCA Return Against Reference`.
 - `workflow_state` on Sales Invoice / Sales Order is created by the workflow.
+- `Sales Invoice.company_cr` and `Sales Order.company_cr` carry
+  `fetch_from = company.company_cr`; `Sales Invoice.bank_details` carries
+  `fetch_from = bank_term.bank_details` (these were `fetch_from` rules on the
+  original core DocFields; without them the fields do not fill automatically).
 
-## Property setters (158)
+## Property setters (160)
 
 | DocType | Count |
 |---|---:|
@@ -82,13 +86,13 @@ Notes:
 | Payment Entry | 2 |
 | Purchase Receipt Item | 2 |
 | Salary Slip | 2 |
-| Sales Taxes and Charges | 2 |
+| Sales Taxes and Charges | 4 |
 | Supplier | 2 |
 | 14 more DocTypes | 1 each |
 
-By property: `hidden` 63, `print_hide` 36, `in_list_view` 20, `default` 10,
+By property: `hidden` 64, `print_hide` 36, `in_list_view` 20, `default` 10,
 `field_order` 9, `reqd` 6, `options` 3, `mandatory_depends_on` 3,
-`ignore_user_permissions` 2, `read_only` 2, `default_print_format` 2,
+`ignore_user_permissions` 2, `read_only` 3, `default_print_format` 2,
 `ignore_xss_filter` 1, `unique` 1.
 
 Main themes:
@@ -109,6 +113,10 @@ Main themes:
    `grand_total`, `zatca`, `zatca_integration` on Sales Invoice.
 6. Sales Invoice `items` ignores user permissions and XSS filter.
 7. Branch `branch` unique; Packed Item `rate` read-only.
+8. **`Sales Taxes and Charges.item_wise_tax_detail`** — stock ERPNext v14.74.0
+   ships this field as `hidden = 1, read_only = 1`; the live site had it patched
+   in the core JSON to `0 / 0`. Since core must stay stock, the app now ships the
+   two property setters (`hidden = 0`, `read_only = 0`) instead.
 
 ## Workflows
 

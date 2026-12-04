@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.2**
+- Version: **1.1.3**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -18,7 +18,7 @@ files and `bajrai_customizations` stays retired.
 | Component | Count | What it is |
 |---|---:|---|
 | `fixtures/custom_field.json` | **59** | every site owned custom field (`is_system_generated = 0`) |
-| `fixtures/property_setter.json` | **158** | layouts, hidden/print flags, rounding, naming series, default print formats |
+| `fixtures/property_setter.json` | **160** | layouts, hidden/print flags, rounding, naming series, default print formats |
 | `fixtures/workflow.json` | 3 | Sales Order + Sales Invoice approval workflows (2 active, 1 inactive) |
 | `fixtures/workflow_state.json` | 6 | Draft / Pending / Reviewed / Approved / Rejected / Cancelled |
 | `fixtures/workflow_action_master.json` | 4 | Send for Approval / Review / Approve / Reject |

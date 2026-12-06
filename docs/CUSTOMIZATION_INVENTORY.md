@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.1.3**, built from the local site
+State of the `sadc_custom` app **v1.1.4**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -251,16 +251,18 @@ Converted from core JSON edits to Custom Fields and shipped here:
   `Sales Invoice.bank_account`, `Sales Invoice.s_c_b`,
   `Sales Order.company_cr`, `Sales Order.customer_reference`
 
-Still patched into ERPNext core JSON on the current databases (shipped as
-`optional_fixtures/custom_field_core_overlap.json`, **not** auto loaded):
+Neither of these is part of the app — both are standard ERPNext fields:
 
-- `Sales Order.skip_delivery_note`
-- `Delivery Note.custom_dimensions_section`
+- `Sales Order.skip_delivery_note` — standard in v14, v15 and v16.
+- `Delivery Note.custom_dimensions_section` — standard in v14.74.0, removed in v15.
+
+They are **not** shipped as fixtures (there is no optional fixture any more).
+Reverting the core JSON for them returns them to stock behaviour.
 
 ## Anomalies / backlog
 
-1. **2 core fields not yet converted** (above) — upgrade risk until the core JSON is
-   reverted and the optional fixture is enabled.
+1. No outstanding core-field conversions. (Earlier builds shipped a wrong
+   "optional fixture" for the two standard fields above; removed in v1.1.4.)
 2. **Generic field names** (`tax_rate`, `tax_amount`, `total_amount`,
    `customer_reference`, `delivery_date`, `bank_account`, `company_cr`) are site
    custom fields. Before a major ERPNext upgrade, check that the new version does

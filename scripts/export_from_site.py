@@ -23,13 +23,6 @@ fixtures/notification.json            notifications
 fixtures/print_format.json            SADC print formats (forced to standard = No)
 fixtures/client_script.json           client scripts
 data/proforma_invoice_creator_permissions.json   role permissions (applied by a patch)
-
-optional_fixtures/custom_field_core_overlap.json
-    The two fields that are still patched into ERPNext core DocType JSON on the
-    current server (Sales Order.skip_delivery_note, Delivery
-    Note.custom_dimensions_section). They are NOT loaded automatically because
-    they would collide with the core DocField. Copy this file into fixtures/
-    only after the core JSON has been reverted - see docs/MIGRATION_RUNBOOK.md.
 """
 
 from __future__ import annotations
@@ -45,7 +38,6 @@ import urllib.request
 APP_ROOT = pathlib.Path(__file__).resolve().parent.parent
 APP_PKG = APP_ROOT / "sadc_custom"
 FIXTURES = APP_PKG / "fixtures"
-OPTIONAL = APP_ROOT / "optional_fixtures"
 DATA = APP_PKG / "data"
 
 MODULE = "SADC Custom"
@@ -108,34 +100,6 @@ SADC_WORKFLOWS = [
     "Sales Invoice Workflow",
     "Proforma Workflow",
 ]
-
-# Fields still living inside ERPNext core DocType JSON. Exported to
-# optional_fixtures/ only (never loaded automatically).
-CORE_OVERLAP_FIELDS = [
-    ("Sales Order", "skip_delivery_note"),
-    ("Delivery Note", "custom_dimensions_section"),
-]
-
-DOCFIELD_TO_CUSTOM_FIELD = {
-    "label": "label",
-    "fieldtype": "fieldtype",
-    "options": "options",
-    "read_only": "read_only",
-    "hidden": "hidden",
-    "print_hide": "print_hide",
-    "in_list_view": "in_list_view",
-    "reqd": "reqd",
-    "default": "default",
-    "depends_on": "depends_on",
-    "mandatory_depends_on": "mandatory_depends_on",
-    "description": "description",
-    "unique": "unique",
-    "no_copy": "no_copy",
-    "allow_on_submit": "allow_on_submit",
-    "collapsible": "collapsible",
-    "length": "length",
-    "precision": "precision",
-}
 
 
 def call(method: str, **params) -> dict:
@@ -212,38 +176,6 @@ def fetch_custom_fields() -> list[dict]:
     except urllib.error.HTTPError:
         rows = [get_doc("Custom Field", name) for name in names("Custom Field")]
         return [row for row in rows if not int(row.get("is_system_generated") or 0)]
-
-
-def synth_core_field(doctype: str, fieldname: str) -> dict:
-    meta = get_doc("DocType", doctype)
-    order = [f.get("fieldname") for f in meta.get("fields", [])]
-    docfield = next((f for f in meta.get("fields", []) if f.get("fieldname") == fieldname), None)
-    if not docfield:
-        raise SystemExit(f"{doctype}.{fieldname} not found")
-
-    record = {
-        "doctype": "Custom Field",
-        "name": f"{doctype}-{fieldname}",
-        "module": MODULE,
-        "dt": doctype,
-        "fieldname": fieldname,
-        "label": docfield.get("label") or (
-            "" if docfield.get("fieldtype") in ("Section Break", "Column Break", "Tab Break")
-            else fieldname.replace("_", " ").title()
-        ),
-    }
-    for src, dst in DOCFIELD_TO_CUSTOM_FIELD.items():
-        if src == "label":
-            continue
-        value = docfield.get(src)
-        if value not in (None, "", 0, []):
-            record[dst] = value
-
-    index = order.index(fieldname) if fieldname in order else -1
-    previous = next((order[i] for i in range(index - 1, -1, -1) if order[i]), None)
-    if previous:
-        record["insert_after"] = previous
-    return clean(record)
 
 
 def main() -> None:
@@ -344,13 +276,6 @@ def main() -> None:
         slim.append(out)
     print("role permissions")
     write_json(DATA / "proforma_invoice_creator_permissions.json", slim)
-
-    # --- optional: core fields that are still patched -----------------------
-    print("optional core-overlap fixture")
-    write_json(
-        OPTIONAL / "custom_field_core_overlap.json",
-        [synth_core_field(doctype, fieldname) for doctype, fieldname in CORE_OVERLAP_FIELDS],
-    )
 
     print("Done. Review the JSON, then commit the app.")
 

@@ -1,4 +1,4 @@
-# Migration runbook — `sadc_custom` v1.1.3
+# Migration runbook — `sadc_custom` v1.1.4
 
 Goal: one app owns every SADC customisation, ERPNext / KSA core stays stock, and
 the site is safe to upgrade. **Nothing here was executed by the agent** — the app
@@ -84,8 +84,8 @@ bench --site staging console
 
 ### Plan B (if columns do disappear)
 
-Restore the backup and keep those fields in core for now (they are simply not part
-of the app). Do not copy the optional fixture while the DocField exists.
+Restore the backup and keep the affected fields in core for now. The app does not
+ship them, so there is nothing to copy in.
 
 ---
 
@@ -165,17 +165,18 @@ Smoke test
 
 ---
 
-## 5. Optional: the two remaining core fields
+## 5. Two fields that are NOT part of the app
 
-Only after the core JSON is reverted (section 2) and the DocFields are gone:
+`Sales Order.skip_delivery_note` is a standard ERPNext field in v14/v15/v16, and
+`Delivery Note.custom_dimensions_section` is a standard v14 field (removed in v15).
+Neither is a SADC customisation, so there is no fixture to enable — after the core
+JSON is reverted they return to stock behaviour. Verify their data before/after:
 
 ```bash
-cp apps/sadc_custom/optional_fixtures/custom_field_core_overlap.json \
-   apps/sadc_custom/sadc_custom/fixtures/
-bench --site <site> migrate
+bench --site <site> console
+>>> frappe.db.sql("select count(*) from `tabSales Order` where ifnull(skip_delivery_note,'') != ''")
+>>> frappe.db.sql("select count(*) from `tabDelivery Note` where ifnull(custom_dimensions_section,'') != ''")
 ```
-
-Verify `skip_delivery_note` and `custom_dimensions_section` still hold their values.
 
 ---
 

@@ -12,9 +12,9 @@ from sadc_custom.sadc_custom.permissions import sync_proforma_invoice_creator
 CUSTOM_FIELD_FIXTURE = "fixtures/custom_field.json"
 
 # NOTE: Sales Order.skip_delivery_note and Delivery Note.custom_dimensions_section
-# are NOT in fixtures/custom_field.json on purpose - they are still DocFields in
-# ERPNext core JSON on the current databases. They live in
-# optional_fixtures/custom_field_core_overlap.json instead.
+# are NOT shipped by this app. skip_delivery_note is a standard ERPNext field in
+# every supported version; custom_dimensions_section is a standard ERPNext v14
+# field (removed in v15). Neither is a SADC customisation.
 # Sales Invoice.sadc_ref_no / bank_term / bank_details and Sales Order.sadc_ref_no
 # are real Custom Fields (v1.0), plus the v1.1 fields, and are all covered by the
 # fixture driven check below.

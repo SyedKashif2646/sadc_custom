@@ -5,3 +5,4 @@
 # Patches added here run after DocTypes are synced.
 sadc_custom.patches.v1_0.sync_proforma_invoice_creator
 sadc_custom.patches.v1_1.fix_notification_modules
+sadc_custom.patches.v1_2.tag_fixture_modules

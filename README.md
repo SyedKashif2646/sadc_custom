@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.3**
+- Version: **1.1.4**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -33,7 +33,6 @@ files and `bajrai_customizations` stays retired.
 | `templates/ksa/e_invoice.xml` | — | patched ZATCA invoice XML template |
 | `doctype/bank_details` | 1 | `Bank Details` DocType (was in ERPNext core) |
 | `setup_workspace.py` | — | Home workspace "Proforma Invoice" shortcut, re-applied on migrate |
-| `optional_fixtures/custom_field_core_overlap.json` | 2 | fields still patched in core — see below |
 
 Details for every item: [`docs/CUSTOMIZATION_INVENTORY.md`](docs/CUSTOMIZATION_INVENTORY.md).
 Exact core diffs that were ported: [`docs/reference_diffs/`](docs/reference_diffs/).
@@ -53,21 +52,16 @@ upgrades of that app.
 
 ---
 
-## Two fields are still patched into ERPNext core
+## Two fields that are NOT part of this app
 
-| DocType | Field |
-|---|---|
-| Sales Order | `skip_delivery_note` |
-| Delivery Note | `custom_dimensions_section` |
+| DocType | Field | Why |
+|---|---|---|
+| Sales Order | `skip_delivery_note` | **standard ERPNext field** in v14, v15 and v16 |
+| Delivery Note | `custom_dimensions_section` | standard ERPNext v14 field (removed in v15) |
 
-They are in `optional_fixtures/custom_field_core_overlap.json` but **not** loaded
-automatically, because importing them while the core DocField exists would abort
-`bench migrate`. After reverting the core JSON (runbook), copy the file in:
-
-```bash
-cp optional_fixtures/custom_field_core_overlap.json sadc_custom/fixtures/
-bench --site <site> migrate
-```
+Neither is a SADC customisation, so the app does not ship them and there is no
+optional fixture any more. Reverting the core JSON for these two simply returns
+them to stock behaviour.
 
 ---
 
@@ -143,8 +137,7 @@ python scripts/export_from_site.py
 ```
 
 It exports `is_system_generated = 0` custom fields, all property setters, the
-workflows, notifications, SADC print formats, client scripts and the optional
-core-overlap fixture.
+workflows, notifications, SADC print formats and client scripts.
 
 ## Compare two sites (read only)
 
@@ -173,7 +166,6 @@ sadc_custom/
 │   ├── fixtures/*.json
 │   ├── data/*.json
 │   └── patches/v1_0/
-├── optional_fixtures/custom_field_core_overlap.json
 ├── scripts/{export_from_site,compare_sites}.py
 ├── docs/{CUSTOMIZATION_INVENTORY,MIGRATION_RUNBOOK}.md
 ├── docs/reference_diffs/

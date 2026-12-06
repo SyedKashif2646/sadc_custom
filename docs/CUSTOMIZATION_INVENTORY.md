@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.1.4**, built from the local site
+State of the `sadc_custom` app **v1.1.5**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -258,6 +258,21 @@ Neither of these is part of the app — both are standard ERPNext fields:
 
 They are **not** shipped as fixtures (there is no optional fixture any more).
 Reverting the core JSON for them returns them to stock behaviour.
+
+## Why `module` looks empty on some records
+
+`ksa_compliance` ships its own `apps/ksa_compliance/ksa_compliance/ksa_compliance/custom/*.json`
+(address, branch, customer, item tax template, mode of payment, payment entry,
+pos invoice item, sales invoice, sales invoice item, tax category). On **every
+migrate** Frappe runs `sync_customizations()` **after** fixtures, and those files
+carry `"module": null`. Result: 38 of the app's custom fields and 9 property
+setters lose the `module = "SADC Custom"` tag right after being imported.
+
+- The records themselves **exist and work** — only the `module` label is cleared.
+- Because of this, `bench export-fixtures --app sadc_custom` (which filters on
+  module) only sees the 21 fields / 152 setters that KSA does not touch. Use
+  `scripts/export_from_site.py` for a full export instead (it filters on
+  `is_system_generated = 0` and exports every property setter).
 
 ## Anomalies / backlog
 

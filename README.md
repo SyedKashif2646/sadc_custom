@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.4**
+- Version: **1.1.5**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -126,6 +126,12 @@ billing references, e-invoice XML). See the inventory for the full list.
 ```bash
 bench --site <site> export-fixtures --app sadc_custom
 ```
+
+> **Important:** `ksa_compliance` re-applies its own `custom/*.json` on every
+> migrate with `module = null`, so 38 fields / 9 property setters lose the
+> `module = "SADC Custom"` tag. `bench export-fixtures` (which filters on module)
+> will therefore only see a subset. Use `scripts/export_from_site.py` for a
+> complete export — it filters on `is_system_generated = 0`.
 
 Or from a running site without bench (read only, no credentials stored):
 

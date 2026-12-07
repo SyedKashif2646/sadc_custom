@@ -2,21 +2,21 @@
 # License: MIT. See LICENSE
 """Install hooks for the SADC Custom app."""
 
-import json
-
 import frappe
 from frappe import _
 
+from sadc_custom.custom_fields import CUSTOM_FIELDS, make_custom_fields
 from sadc_custom.sadc_custom.permissions import sync_proforma_invoice_creator
+from sadc_custom.setup import ensure_site_notifications
 
-CUSTOM_FIELD_FIXTURE = "fixtures/custom_field.json"
-
-# Doctypes that the fixtures reference. If one of these is missing the fixture
-# import aborts half way ("Skipping fixture syncing from the file
-# custom_field.json. Reason: DocType ... not found") and the site ends up with a
-# partially installed app. Fail before anything is written instead.
+# Doctypes the fixtures reference. If one of these is missing the fixture import
+# stops half way ("Skipping fixture syncing ... DocType ... not found") and the
+# site ends up partially installed. Fail before anything is written instead.
+#
+# NOTE: "ZATCA Return Against Reference" is deliberately NOT required - it only
+# exists in ksa_compliance 0.63+. The field that uses it is skipped automatically
+# on 0.35 (see sadc_custom.custom_fields.make_custom_fields).
 REQUIRED_DOCTYPES = [
-	"ZATCA Return Against Reference",
 	"Additional Buyer IDs",
 	"Additional Seller IDs",
 	"Sales Invoice Additional Fields",
@@ -31,21 +31,14 @@ REQUIRED_DOCTYPES = [
 
 
 def _custom_field_conflicts() -> list[str]:
-	"""Fields shipped by this app that already exist as a standard DocField.
-
-	Frappe refuses to create a Custom Field while the same fieldname is still part
-	of the DocType JSON, so fail before anything is written.
-	"""
-	path = frappe.get_app_path("sadc_custom", *CUSTOM_FIELD_FIXTURE.split("/"))
-	with open(path, encoding="utf-8") as handle:
-		rows = json.load(handle)
-
+	"""Fields shipped by this app that already exist as a standard DocField."""
 	conflicts = []
-	for row in rows:
-		if frappe.db.exists(
-			"DocField", {"parent": row["dt"], "fieldname": row["fieldname"]}
-		):
-			conflicts.append(f"{row['dt']}.{row['fieldname']}")
+	for doctype, fields in CUSTOM_FIELDS.items():
+		for definition in fields:
+			if frappe.db.exists(
+				"DocField", {"parent": doctype, "fieldname": definition["fieldname"]}
+			):
+				conflicts.append(f"{doctype}.{definition['fieldname']}")
 	return conflicts
 
 
@@ -58,12 +51,11 @@ def _check_required_doctypes():
 		_(
 			"<p>These DocTypes are missing on this site: <b>{0}</b>.</p>"
 			"<p>They come from <b>ksa_compliance</b> and <b>hrms</b>. Install and migrate "
-			"those apps before SADC Custom, otherwise the fixture import stops half way:</p>"
+			"those apps before SADC Custom:</p>"
 			"<pre>bench --site {1} install-app ksa_compliance\n"
 			"bench --site {1} install-app hrms\n"
 			"bench --site {1} migrate</pre>"
-			"<p>(If the apps are already installed, they are simply not migrated yet - the "
-			"<code>bench migrate</code> above is enough.)</p>"
+			"<p>(If the apps are already installed, they are simply not migrated yet.)</p>"
 		).format(", ".join(missing), frappe.local.site or "<site>"),
 		title=_("Required apps not migrated"),
 	)
@@ -71,6 +63,8 @@ def _check_required_doctypes():
 
 def before_install():
 	"""Fail early with an actionable message instead of a half applied install."""
+	_check_required_doctypes()
+
 	if not frappe.conf.get("sadc_allow_core_field_overlap"):
 		conflicts = _custom_field_conflicts()
 		if conflicts:
@@ -78,21 +72,18 @@ def before_install():
 				_(
 					"<p>These fields are still part of the ERPNext core DocType JSON on this "
 					"site: <b>{0}</b>.</p>"
-					"<p>SADC Custom ships them as Custom Fields, so they must be removed from "
-					"core first. Run the <code>git checkout</code> commands from "
-					"<code>docs/MIGRATION_RUNBOOK.md</code> (sections 2 and 8), then:</p>"
+					"<p>Remove them from core first (see docs/MIGRATION_RUNBOOK.md, sections "
+					"2 and 8), then:</p>"
 					"<pre>bench --site {1} migrate\n"
 					"bench --site {1} install-app sadc_custom</pre>"
-					"<p>The database columns are not dropped by migrate, so existing data stays "
-					"attached to the new Custom Fields. Take a backup first.</p>"
 				).format(", ".join(conflicts), frappe.local.site or "<site>"),
 				title=_("Core field conflict"),
 			)
 
-	_check_required_doctypes()
-
 
 def after_install():
+	make_custom_fields()
+	ensure_site_notifications()
 	sync_proforma_invoice_creator()
 
 	from sadc_custom.setup_workspace import ensure_home_shortcut

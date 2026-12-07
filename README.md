@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.6**
+- Version: **1.2.0**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -17,7 +17,7 @@ files and `bajrai_customizations` stays retired.
 
 | Component | Count | What it is |
 |---|---:|---|
-| `fixtures/custom_field.json` | **59** | every site owned custom field (`is_system_generated = 0`) |
+| `sadc_custom/custom_fields.py` | **59** | every SADC custom field; created by `make_custom_fields()` on install / migrate (not a fixture) |
 | `fixtures/property_setter.json` | **160** | layouts, hidden/print flags, rounding, naming series, default print formats |
 | `fixtures/workflow.json` | 3 | Sales Order + Sales Invoice approval workflows (2 active, 1 inactive) |
 | `fixtures/workflow_state.json` | 6 | Draft / Pending / Reviewed / Approved / Rejected / Cancelled |
@@ -42,8 +42,9 @@ Exact core diffs that were ported: [`docs/reference_diffs/`](docs/reference_diff
 ## Ownership rule (important for upgrades)
 
 ```text
-Custom Field.is_system_generated = 0   ->  shipped by sadc_custom (59)
-Custom Field.is_system_generated = 1   ->  created by ksa_compliance / hrms (77)
+Custom Fields are declared in `sadc_custom/custom_fields.py` and created by
+`make_custom_fields()` (after_install / after_migrate). Fields created by
+`ksa_compliance` / `hrms` are never touched.
 ```
 
 Only site owned fields are bundled. Duplicating app generated fields would
@@ -76,20 +77,19 @@ them to stock behaviour.
 ```bash
 bench --site <site> install-app ksa_compliance     # if not installed yet
 bench --site <site> install-app hrms               # if not installed yet
-bench --site <site> migrate                        # <- creates ZATCA Return Against Reference etc.
+bench --site <site> migrate                        # <- creates missing app doctypes
 bench --site <site> install-app sadc_custom
 ```
 
-`before_install` checks the required DocTypes (`ZATCA Return Against Reference`,
-`Additional Buyer IDs`, `Additional Seller IDs`, `Sales Invoice Additional Fields`,
-`Employee`, `Salary Slip`) and refuses to install if they are missing, so you never
-get a half-imported app again.
+`before_install` checks the DocTypes the app needs (`Additional Buyer IDs`,
+`Additional Seller IDs`, `Sales Invoice Additional Fields`, `Employee`,
+`Salary Slip`) and refuses to install if they are missing. Fields whose target
+doctype only exists in newer ksa_compliance versions are skipped automatically —
+so the app installs on **0.35.x and 0.63.x**.
 
-> **Symptom / fix:** `Skipping fixture syncing from the file custom_field.json.
-> Reason: DocType ZATCA Return Against Reference not found` means the site has
-> `ksa_compliance` installed but **not migrated**. Run
-> `bench --site <site> migrate`, then re-run the install (or `bench migrate` if the
-> app is already installed) — all 59 fields and 160 property setters import.
+> **Note:** `ZATCA Return Against Reference` is 0.63+ only. On 0.35 the
+> `Sales Invoice.custom_return_against_additional_references` field is skipped;
+> it is added automatically after a later migrate on 0.63+.
 
 ---
 
@@ -136,9 +136,9 @@ bench --site <site> clear-cache
 ```
 
 On a site where ERPNext / KSA core files are still patched, read
-[`docs/MIGRATION_RUNBOOK.md`](docs/MIGRATION_RUNBOOK.md) first — `before_install`
-reads `fixtures/custom_field.json` and refuses to install while any of those
-fieldnames is still a core `DocField`, printing the conflict list.
+[`docs/MIGRATION_RUNBOOK.md`](docs/MIGRATION_RUNBOOK.md) first —
+`before_install` checks `sadc_custom/custom_fields.py` and refuses to install while
+any of those fieldnames is still a core `DocField`.
 
 ---
 
@@ -179,11 +179,10 @@ billing references, e-invoice XML). See the inventory for the full list.
 bench --site <site> export-fixtures --app sadc_custom
 ```
 
-> **Important:** `ksa_compliance` re-applies its own `custom/*.json` on every
-> migrate with `module = null`, so 38 fields / 9 property setters lose the
-> `module = "SADC Custom"` tag. `bench export-fixtures` (which filters on module)
-> will therefore only see a subset. Use `scripts/export_from_site.py` for a
-> complete export — it filters on `is_system_generated = 0`.
+> **Note:** `ksa_compliance` clears the `module` tag during migrate; the
+> `after_migrate` hook (`sadc_custom.setup.ensure_property_setter_modules`) restores
+> it, so `bench export-fixtures` keeps working. Custom Fields are code-owned
+> (`sadc_custom/custom_fields.py`) and are not exported as fixtures.
 
 Or from a running site without bench (read only, no credentials stored):
 

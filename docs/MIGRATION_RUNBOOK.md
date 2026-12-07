@@ -1,4 +1,4 @@
-# Migration runbook — `sadc_custom` v1.1.6
+# Migration runbook — `sadc_custom` v1.2.0
 
 Goal: one app owns every SADC customisation, ERPNext / KSA core stays stock, and
 the site is safe to upgrade. **Nothing here was executed by the agent** — the app
@@ -37,7 +37,7 @@ DocType JSON (Frappe refuses to create a duplicate fieldname):
 | Sales Order | `sadc_ref_no`, `customer_reference`, `company_cr` |
 | Company | `company_cr` |
 
-`install.py` reads `fixtures/custom_field.json` (59 records) and aborts before
+`install.py` checks `sadc_custom/custom_fields.py` and aborts before
 writing anything if any of them is still a core `DocField`, printing the conflict
 list.
 
@@ -245,9 +245,9 @@ The app contains site owned fields with generic names (`tax_rate`, `tax_amount`,
 ```bash
 bench --site staging console
 >>> import json
->>> rows = json.load(open("apps/sadc_custom/sadc_custom/fixtures/custom_field.json"))
->>> [f"{r['dt']}.{r['fieldname']}" for r in rows
-...  if frappe.db.exists("DocField", {"parent": r["dt"], "fieldname": r["fieldname"]})]
+>>> from sadc_custom.custom_fields import CUSTOM_FIELDS
+>>> [(dt, df["fieldname"]) for dt, fields in CUSTOM_FIELDS.items() for df in fields
+...  if frappe.db.exists("DocField", {"parent": dt, "fieldname": df["fieldname"]})]
 ```
 
 Delete those entries from the fixture (the standard field now owns the name)

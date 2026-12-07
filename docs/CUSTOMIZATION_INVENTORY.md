@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.1.6**, built from the local site
+State of the `sadc_custom` app **v1.2.0**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -21,10 +21,17 @@ Custom Field.is_system_generated = 0  ->  shipped by sadc_custom
 Custom Field.is_system_generated = 1  ->  created by ksa_compliance / hrms
 ```
 
-The site has 136 custom fields: **59 site owned** (bundled here) and **77 app
-generated** (left with the owning app).
+The site has 136 custom fields: **59 site owned** (declared in
+`sadc_custom/custom_fields.py`) and **77 app generated** (left with the owning app).
 
 ## Custom fields (59)
+
+Declared in [`sadc_custom/custom_fields.py`](../sadc_custom/custom_fields.py) and
+created / updated by `make_custom_fields()` on `after_install` and `after_migrate`.
+This is **not** a fixture: a single field whose `options` doctype is missing used to
+make Frappe skip the whole `custom_field.json`. Fields are version gated — a field
+whose `options` doctype is absent (e.g. `ZATCA Return Against Reference` on
+ksa_compliance 0.35) is skipped automatically.
 
 | DocType | Count | Fields |
 |---|---:|---|
@@ -259,20 +266,19 @@ Neither of these is part of the app — both are standard ERPNext fields:
 They are **not** shipped as fixtures (there is no optional fixture any more).
 Reverting the core JSON for them returns them to stock behaviour.
 
-## Why `module` looks empty on some records
+## Why `module` looked empty on some records (fixed in v1.2.0)
 
 `ksa_compliance` ships its own `apps/ksa_compliance/ksa_compliance/ksa_compliance/custom/*.json`
 (address, branch, customer, item tax template, mode of payment, payment entry,
 pos invoice item, sales invoice, sales invoice item, tax category). On **every
 migrate** Frappe runs `sync_customizations()` **after** fixtures, and those files
-carry `"module": null`. Result: 38 of the app's custom fields and 9 property
-setters lose the `module = "SADC Custom"` tag right after being imported.
+carry `"module": null`, so 38 custom fields and 9 property setters lost the
+`module = "SADC Custom"` tag.
 
-- The records themselves **exist and work** — only the `module` label is cleared.
-- Because of this, `bench export-fixtures --app sadc_custom` (which filters on
-  module) only sees the 21 fields / 152 setters that KSA does not touch. Use
-  `scripts/export_from_site.py` for a full export instead (it filters on
-  `is_system_generated = 0` and exports every property setter).
+Since v1.2.0 the `after_migrate` hook runs **after** that sync and restores the
+tag (`sadc_custom.custom_fields.make_custom_fields` +
+`sadc_custom.setup.ensure_property_setter_modules`), so the counts are stable at
+59 fields / 160 setters.
 
 ## Anomalies / backlog
 

@@ -1,6 +1,6 @@
 # Copyright (c) 2026, SADC
 # License: MIT. See LICENSE
-"""Whitelisted SADC methods.
+"""Whitelisted SADC methods used by ``public/js/sales_invoice.js``.
 
 These used to be patched straight into ERPNext / ksa_compliance source files:
 
@@ -9,7 +9,8 @@ These used to be patched straight into ERPNext / ksa_compliance source files:
 * ``create_sales_invoice_additional_fields_doctype_khayam`` - was added to
   ``ksa_compliance/standard_doctypes/sales_invoice.py``
 
-They now live here so ERPNext and ksa_compliance can be reverted to stock code.
+Both ksa_compliance 0.35.x and 0.63.x are supported through
+:mod:`sadc_custom.compat` (feature detection, not version strings).
 """
 
 from io import BytesIO
@@ -17,112 +18,123 @@ from io import BytesIO
 import frappe
 from frappe import _
 
+from sadc_custom.compat import (
+	ADDITIONAL_FIELDS,
+	get_additional_fields,
+	get_signed_xml,
+	xml_files_for_invoice,
+)
+
+
+def _embed_xml_in_pdf(pdf_bytes: bytes, files: list[tuple[str, bytes]]) -> bytes:
+	"""Embed the XML files in the PDF, using PyMuPDF when available."""
+	try:
+		import fitz  # PyMuPDF
+	except ImportError:
+		fitz = None
+
+	if fitz:
+		document = fitz.open(stream=pdf_bytes, filetype="pdf")
+		for file_name, content in files:
+			document.embfile_add(file_name, content)
+		document.set_metadata(
+			{
+				"title": "INVOICE",
+				"subject": "Embedded XML Invoice",
+				"keywords": "Invoice, PDF/A-3, XML",
+				"producer": "SADC Custom",
+				"author": frappe.session.user,
+			}
+		)
+		output = document.tobytes()
+		document.close()
+		return output
+
+	# Fallback for benches without PyMuPDF
+	try:
+		from pypdf import PdfWriter
+	except ImportError:  # pragma: no cover
+		frappe.throw(
+			_("PyMuPDF (or pypdf) is required to embed the XML in the PDF. Run: pip install PyMuPDF")
+		)
+
+	writer = PdfWriter(clone_from=BytesIO(pdf_bytes))
+	for file_name, content in files:
+		writer.add_attachment(file_name, content)
+	buffer = BytesIO()
+	writer.write(buffer)
+	return buffer.getvalue()
+
 
 @frappe.whitelist()
-def attach_xml_to_pdf(docname, doctype="Sales Invoice"):
-	"""Render the print format to PDF and embed the ZATCA XML attachment(s) in it.
+def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
+	"""Render the invoice PDF with the ZATCA XML embedded and attach it.
 
-	Needs PyMuPDF (``pip install PyMuPDF``). The result is saved as a private
-	``<docname>.pdf`` attached to the document and its ``file_url`` is returned.
+	Returns ``{"file_url": ...}`` which is what the form script expects.
 	"""
-	import fitz  # PyMuPDF
-	from frappe.utils.file_manager import save_file
-	from frappe.utils.pdf import get_pdf
+	if doctype not in ("Sales Invoice", "POS Invoice"):
+		frappe.throw(_("Unsupported DocType: {0}").format(doctype))
 
 	frappe.has_permission(doctype, "read", docname, throw=True)
 
-	html = frappe.get_print(doctype, docname)
-	pdf_document = fitz.open(stream=get_pdf(html), filetype="pdf")
-
-	attachments = frappe.get_all(
-		"File",
-		filters={"attached_to_name": docname, "attached_to_doctype": doctype},
-		fields=["name", "file_name"],
-	)
-	if not attachments:
-		frappe.throw(_("No attachments found for {0} with name: {1}").format(doctype, docname))
-
-	xml_files = []
-	for attachment in attachments:
-		file_name = attachment.get("file_name") or ""
-		if file_name.startswith(f"{docname}-AdditionalFields") and file_name.endswith(".xml"):
-			try:
-				# Read the stored file directly (the old patch fetched it over HTTP with the user's sid)
-				file_content = frappe.get_doc("File", attachment["name"]).get_content()
-				if isinstance(file_content, str):
-					file_content = file_content.encode("utf-8")
-				xml_files.append((file_name, file_content))
-			except Exception as e:
-				frappe.throw(_("Error fetching file {0}: {1}").format(file_name, str(e)))
-
+	xml_files = xml_files_for_invoice(docname, doctype)
 	if not xml_files:
-		frappe.throw(_("No XML files found to attach to PDF."))
+		frappe.throw(
+			_("No ZATCA XML found for {0}. Generate the e-invoice first.").format(
+				frappe.bold(docname)
+			)
+		)
 
-	for file_name, file_content in xml_files:
-		try:
-			pdf_document.embfile_add(file_name, file_content)
-			frappe.msgprint(_("Successfully embedded XML file: {0}").format(file_name))
-		except Exception as e:
-			frappe.throw(_("Failed to embed XML file {0}: {1}").format(file_name, str(e)))
+	html = frappe.get_print(doctype, docname)
+	pdf_bytes = _embed_xml_in_pdf(frappe.utils.pdf.get_pdf(html), xml_files)
 
-	pdf_document.metadata = {
-		"Title": "INVOICE-" + docname,
-		"Subject": "Embedded XML Invoice",
-		"Keywords": "Invoice, PDF/A-3, XML",
-		"Producer": "ERPNext",
-		"Author": frappe.session.user,
-	}
-	output_pdf = BytesIO()
-	pdf_document.save(output_pdf)
-	pdf_document.close()
+	from frappe.utils.file_manager import save_file
 
-	file_doc = save_file(f"{docname}.pdf", output_pdf.getvalue(), doctype, docname, is_private=True)
+	file_doc = save_file(f"{docname}.pdf", pdf_bytes, doctype, docname, is_private=True)
 	return {"file_url": file_doc.file_url}
 
 
 @frappe.whitelist()
 def download_xml(id: str):
-	"""Download the signed ZATCA XML of a Sales Invoice Additional Fields doc and, if it is not
-	there yet, also attach it to the Sales Invoice (``<name>.xml``, private)."""
-	frappe.has_permission("Sales Invoice Additional Fields", "read", id, throw=True)
+	"""Download the ZATCA XML of a Sales Invoice Additional Fields document and
+	attach it to the invoice (``<name>.xml``, private) when it is not there yet."""
+	frappe.has_permission(ADDITIONAL_FIELDS, "read", id, throw=True)
 
-	siaf = frappe.get_doc("Sales Invoice Additional Fields", id)
-	xml_content = siaf.get_signed_xml()
+	siaf = frappe.get_doc(ADDITIONAL_FIELDS, id)
+	xml_content = get_signed_xml(siaf)
 	if not xml_content:
 		frappe.throw(_("No XML content found to download."))
 
-	file_name = siaf.name + ".xml"
-	existing_file = frappe.db.exists(
+	file_name = f"{siaf.name}.xml"
+	invoice_name = siaf.get("sales_invoice")
+	already_attached = invoice_name and frappe.db.exists(
 		"File",
 		{
 			"file_name": file_name,
 			"attached_to_doctype": "Sales Invoice",
-			"attached_to_name": siaf.sales_invoice,
+			"attached_to_name": invoice_name,
 		},
 	)
 
-	if existing_file:
-		frappe.msgprint(_("The XML file '{}' is already attached to the Sales Invoice.").format(file_name))
-	else:
-		file_doc = frappe.get_doc(
-			{
-				"doctype": "File",
-				"file_name": file_name,
-				"attached_to_doctype": "Sales Invoice",
-				"attached_to_name": siaf.sales_invoice,
-				"is_private": 1,
-				"content": xml_content,
-			}
-		)
+	if not already_attached and invoice_name:
 		try:
-			file_doc.insert()
+			frappe.get_doc(
+				{
+					"doctype": "File",
+					"file_name": file_name,
+					"attached_to_doctype": "Sales Invoice",
+					"attached_to_name": invoice_name,
+					"is_private": 1,
+					"content": xml_content,
+				}
+			).insert(ignore_permissions=True)
 			frappe.db.commit()
-			frappe.msgprint(
-				_("The XML file '{}' has been successfully attached to the Sales Invoice.").format(file_name)
+		except Exception as exc:
+			frappe.log_error(
+				title="SADC: XML attachment failed",
+				message=f"{file_name}\n{frappe.get_traceback()}",
 			)
-		except Exception as e:
-			frappe.log_error(message=str(e), title="XML File Attachment Error")
-			frappe.throw(_("An error occurred while attaching the XML file: {}").format(str(e)))
+			frappe.throw(_("Could not attach the XML file: {0}").format(str(exc)))
 
 	frappe.response.filename = file_name
 	frappe.response.filecontent = xml_content
@@ -131,11 +143,10 @@ def download_xml(id: str):
 
 
 @frappe.whitelist()
-def create_sales_invoice_additional_fields_doctype_khayam(name, doctype):
-	"""Manually (re)create the ZATCA Sales Invoice Additional Fields for an invoice.
+def create_sales_invoice_additional_fields_doctype_khayam(name: str, doctype: str):
+	"""Manually (re)create the ZATCA additional fields for an invoice.
 
-	Same logic as ksa_compliance's ``create_sales_invoice_additional_fields_doctype`` on_submit
-	hook, but callable on demand (it used to back a commented-out "Send To Zatca" button).
+	Same logic as ksa_compliance's on-submit hook, callable on demand.
 	"""
 	from ksa_compliance import logger
 	from ksa_compliance.ksa_compliance.doctype.sales_invoice_additional_fields.sales_invoice_additional_fields import (
@@ -182,7 +193,6 @@ def create_sales_invoice_additional_fields_doctype_khayam(name, doctype):
 		if not egs_settings:
 			logger.warning(f"Could not find EGS for device {precomputed_invoice.device_id}")
 		else:
-			# EGS Setting overrides company-wide setting
 			is_live_sync = egs_settings.is_live_sync
 
 	si_additional_fields_doc.insert()

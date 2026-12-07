@@ -29,8 +29,15 @@ override_doctype_class = {
 before_request = ["sadc_custom.runtime_patches.apply"]
 before_job = ["sadc_custom.runtime_patches.apply"]
 
-# Re-apply the Home workspace tweak after every migrate (core workspace is re-synced by ERPNext)
-after_migrate = ["sadc_custom.setup_workspace.ensure_home_shortcut"]
+# Re-apply idempotent setup after every migrate (fields, module tags,
+# notification flags, Home workspace). This runs after ksa_compliance's own
+# custom/*.json sync, so it wins.
+after_migrate = [
+	"sadc_custom.custom_fields.make_custom_fields",
+	"sadc_custom.setup.ensure_property_setter_modules",
+	"sadc_custom.setup.ensure_site_notifications",
+	"sadc_custom.setup_workspace.ensure_home_shortcut",
+]
 
 # Install order dependency. ksa_compliance and hrms are also expected on the site
 # because the Sales Invoice / HR doctypes are customised around them, but the app
@@ -53,8 +60,12 @@ after_install = "sadc_custom.install.after_install"
 #
 # NOTE: Frappe imports every *.json file in fixtures/ alphabetically (hooks order
 # is only used by `bench export-fixtures`). That is fine here because fixture
-# import sets ignore_links=True. Custom Fields are still imported before
-# Workflow (custom_field.json < workflow.json) so workflow_state exists first.
+# import sets ignore_links=True.
+#
+# Custom Fields are NOT a fixture any more - they are declared in
+# sadc_custom/custom_fields.py and created by make_custom_fields() on
+# after_install / after_migrate. One missing dependency doctype used to make
+# Frappe skip the whole custom_field.json and leave the site half installed.
 #
 # The Role "Proforma Invoice Creator" is intentionally NOT a fixture: fixture sync
 # deletes and re-inserts documents, which would drop existing Has Role assignments.
@@ -76,10 +87,6 @@ fixtures = [
 		"filters": [
 			["name", "in", ["Send for Approval", "Review", "Approve", "Reject"]]
 		],
-	},
-	{
-		"dt": "Custom Field",
-		"filters": [["module", "=", "SADC Custom"]],
 	},
 	{
 		"dt": "Property Setter",

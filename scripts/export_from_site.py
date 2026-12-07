@@ -12,9 +12,6 @@ Usage (PowerShell):
 
 What is exported
 ----------------
-fixtures/custom_field.json            every Custom Field with is_system_generated = 0
-                                      (site owned). Fields created by ksa_compliance /
-                                      hrms are skipped so app upgrades cannot clash.
 fixtures/property_setter.json         all site level property setters
 fixtures/workflow.json                approval workflows
 fixtures/workflow_state.json          workflow state master
@@ -182,9 +179,12 @@ def main() -> None:
     print(f"Reading from {SITE} (read only) ...")
 
     # --- custom fields (site owned only) -----------------------------------
+    # Custom Fields are declared in sadc_custom/custom_fields.py (created by
+    # make_custom_fields on install/migrate). Keep this snapshot only as a
+    # reference for code review - it is NOT imported as a fixture.
     cf_rows = [clean_doc(row, "Custom Field") for row in fetch_custom_fields()]
-    print("custom fields")
-    write_json(FIXTURES / "custom_field.json", cf_rows)
+    print("custom field snapshot")
+    write_json(DATA / "custom_field_snapshot.json", cf_rows)
 
     # --- property setters ---------------------------------------------------
     ps_rows = []

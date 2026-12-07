@@ -91,8 +91,10 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
 Fields that reference 0.63-only doctypes are skipped on 0.35 and created
 automatically after the next migrate on 0.63+.
 
-`runtime_patches.py` is also feature guarded — if a patched method does not exist
-in the installed KSA version it is ignored.
+`runtime_patches.py` is version gated: it only patches ksa_compliance **0.35.x**
+(those patches replicate 0.35 source edits). On 0.63+ its internal classes and the
+`e_invoice.xml` template are left untouched, because patching them blind could
+break e-invoice generation. Each patch is independent and fail-safe.
 
 ## Notifications
 

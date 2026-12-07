@@ -1,24 +1,32 @@
 # Copyright (c) 2026, SADC
 # License: MIT. See LICENSE
-"""Run-time replacements for edits that were made directly inside ksa_compliance 0.35.0.
+"""Run-time replacements for edits that were made inside ksa_compliance **0.35.x**.
 
-Applied lazily (``before_request`` / ``before_job`` hooks) because importing ksa_compliance
-while Frappe is still loading hooks would be circular. Every patch is idempotent and logs
-instead of raising, so a ksa_compliance upgrade can never take the site down.
+These patches replicate the source edits the site used to carry:
 
 1. ``prevent_cancellation_of_sales_invoice`` -> no-op
-   (ksa hooks.py had the ``before_cancel`` entries commented out for Sales Invoice / POS Invoice)
-2. ``Einvoice.get_e_invoice_details`` -> also fills ``invoice.billing_references`` (a list)
+   (ksa hooks.py had the ``before_cancel`` entries commented out)
+2. ``Einvoice.get_e_invoice_details`` -> also fills ``invoice.billing_references``
 3. ``e_invoice.xml`` Jinja template -> served from ``sadc_custom/templates/ksa/e_invoice.xml``
 
-Reference diffs of the original edits are in ``docs/reference_diffs/``.
+They are applied **only on ksa_compliance 0.35.x**, lazily on the first web
+request / background job. 0.63+ keeps its own (newer) implementation - patching
+its internal classes/templates blind could break e-invoice generation. If you
+need one of these behaviours on a newer KSA version, port it explicitly after
+testing against that version.
+
+Every patch is independent and fail-safe: one failing patch never blocks the
+others and never breaks a request.
 """
 
 import os
 
 import frappe
 
+from sadc_custom.compat import ksa_version
+
 _APPLIED = False
+_PATCHED_SERIES = ("0.35",)
 _TEMPLATE_NAME = "ksa_compliance/templates/e_invoice.xml"
 _TEMPLATE_FILE = os.path.join(os.path.dirname(__file__), "templates", "ksa", "e_invoice.xml")
 
@@ -27,13 +35,20 @@ def apply(*args, **kwargs):
 	global _APPLIED
 	if _APPLIED:
 		return
-	try:
-		_patch_cancellation_guard()
-		_patch_billing_references()
-		_patch_jinja_loader()
-		_APPLIED = True
-	except Exception:
-		frappe.log_error(title="sadc_custom: ksa_compliance runtime patch failed")
+	# mark first so a failure is not retried on every single request
+	_APPLIED = True
+
+	if not ksa_version().startswith(_PATCHED_SERIES):
+		return
+
+	for patch in (_patch_cancellation_guard, _patch_billing_references, _patch_jinja_loader):
+		try:
+			patch()
+		except Exception:
+			frappe.log_error(
+				title=f"sadc_custom: {patch.__name__} skipped",
+				message=frappe.get_traceback(),
+			)
 
 
 def _patch_cancellation_guard():
@@ -52,11 +67,20 @@ def _patch_billing_references():
 	if getattr(original, "_sadc_patched", False):
 		return
 
-	def get_e_invoice_details(self, invoice_type, *a, **kw):
-		out = original(self, invoice_type, *a, **kw)
-		if self.sales_invoice_doc.get("is_debit_note") or self.sales_invoice_doc.get("is_return"):
-			billing_ref = self.result.get("invoice", {}).get("billing_reference_id")
-			self.result.setdefault("invoice", {})["billing_references"] = [billing_ref] if billing_ref else []
+	def get_e_invoice_details(self, invoice_type, *args, **kwargs):
+		out = original(self, invoice_type, *args, **kwargs)
+		try:
+			if self.sales_invoice_doc.get("is_debit_note") or self.sales_invoice_doc.get("is_return"):
+				billing_ref = self.result.get("invoice", {}).get("billing_reference_id")
+				self.result.setdefault("invoice", {})["billing_references"] = (
+					[billing_ref] if billing_ref else []
+				)
+		except Exception:
+			# never break invoice generation because of the extra field
+			frappe.log_error(
+				title="sadc_custom: billing_references patch skipped",
+				message=frappe.get_traceback(),
+			)
 		return out
 
 	get_e_invoice_details._sadc_patched = True
@@ -75,8 +99,8 @@ def _patch_jinja_loader():
 			if template != _TEMPLATE_NAME:
 				raise TemplateNotFound(template)
 			mtime = os.path.getmtime(_TEMPLATE_FILE)
-			with open(_TEMPLATE_FILE, encoding="utf-8") as f:
-				source = f.read()
+			with open(_TEMPLATE_FILE, encoding="utf-8") as handle:
+				source = handle.read()
 			return source, _TEMPLATE_FILE, lambda: mtime == os.path.getmtime(_TEMPLATE_FILE)
 
 	original = fj.get_jloader

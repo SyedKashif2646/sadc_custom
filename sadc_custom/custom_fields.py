@@ -1220,6 +1220,8 @@ def make_custom_fields():
 			if frappe.db.exists("Custom Field", name):
 				doc = frappe.get_doc("Custom Field", name)
 				changed = doc.get("module") != MODULE
+				if changed:
+					doc.set("module", MODULE)
 				for key, value in definition.items():
 					if doc.get(key) != value:
 						doc.set(key, value)

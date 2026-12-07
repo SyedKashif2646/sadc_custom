@@ -1,4 +1,4 @@
-# Migration runbook — `sadc_custom` v1.1.5
+# Migration runbook — `sadc_custom` v1.1.6
 
 Goal: one app owns every SADC customisation, ERPNext / KSA core stays stock, and
 the site is safe to upgrade. **Nothing here was executed by the agent** — the app
@@ -93,6 +93,9 @@ ship them, so there is nothing to copy in.
 
 ```bash
 cd ~/frappe-bench
+# make sure the dependent apps are migrated on this site first
+bench --site staging migrate
+
 bench get-app /path/to/sadc_custom        # or the git URL
 bench --site staging install-app sadc_custom
 bench --site staging migrate

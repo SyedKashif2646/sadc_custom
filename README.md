@@ -6,7 +6,7 @@ files and `bajrai_customizations` stays retired.
 
 - Module: **SADC Custom**
 - App name: `sadc_custom`
-- Version: **1.1.5**
+- Version: **1.1.6**
 - Built for: Frappe 14 / ERPNext 14 (frappe 14.81.3, erpnext 14.74.0)
 - Verified against live `sadc.metadaftr.com` and the local site `172.28.89.82:8001`
 - License: MIT
@@ -70,6 +70,58 @@ them to stock behaviour.
 - Frappe 14 / ERPNext 14
 - `ksa_compliance` and `hrms` (fixtures reference their doctypes and fields)
 - `PyMuPDF` for `attach_xml_to_pdf` (already in `install_requires`)
+
+**Install order matters:**
+
+```bash
+bench --site <site> install-app ksa_compliance     # if not installed yet
+bench --site <site> install-app hrms               # if not installed yet
+bench --site <site> migrate                        # <- creates ZATCA Return Against Reference etc.
+bench --site <site> install-app sadc_custom
+```
+
+`before_install` checks the required DocTypes (`ZATCA Return Against Reference`,
+`Additional Buyer IDs`, `Additional Seller IDs`, `Sales Invoice Additional Fields`,
+`Employee`, `Salary Slip`) and refuses to install if they are missing, so you never
+get a half-imported app again.
+
+> **Symptom / fix:** `Skipping fixture syncing from the file custom_field.json.
+> Reason: DocType ZATCA Return Against Reference not found` means the site has
+> `ksa_compliance` installed but **not migrated**. Run
+> `bench --site <site> migrate`, then re-run the install (or `bench migrate` if the
+> app is already installed) — all 59 fields and 160 property setters import.
+
+---
+
+## Testing the app (fresh site)
+
+```bash
+# 1. apps present in the bench
+bench --site <site> list-apps           # expect erpnext, hrms, ksa_compliance
+
+# 2. make sure those apps are migrated on this site
+bench --site <site> migrate
+
+# 3. install
+bench --site <site> install-app sadc_custom
+bench --site <site> migrate
+bench build --app sadc_custom
+bench --site <site> clear-cache
+
+# 4. counts (right after install)
+bench --site <site> execute frappe.db.sql --kwargs \
+  '{"query":"select module, count(*) c from `tabCustom Field` group by module","as_dict":1}'
+bench --site <site> execute frappe.db.sql --kwargs \
+  '{"query":"select module, count(*) c from `tabProperty Setter` group by module","as_dict":1}'
+```
+
+Expected: 59 custom fields and 160 property setters with `SADC Custom` (after a
+later `bench migrate`, KSA clears the `module` tag on 38 fields / 9 setters — the
+records still exist, see inventory).
+
+UI checks: Sales Invoice form (SADC fields, default print format), Sales Order
+workflow, "Zatca Status" list column, Prepare XML / Attach XML To PDF buttons,
+`Bank Details` list, Home workspace shortcut.
 
 ---
 

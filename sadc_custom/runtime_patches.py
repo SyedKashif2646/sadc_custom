@@ -118,6 +118,23 @@ def _patch_cancellation_guard():
 	return True
 
 
+def _fill_billing_references(invoice: dict) -> bool:
+	"""Fill ``invoice['billing_references']`` only when the original left it empty.
+
+	ksa_compliance 0.63+ already builds this list (from ``return_against`` and
+	additional references). Overwriting it with a non-existent
+	``billing_reference_id`` would erase the BillingReference of credit/debit
+	notes, which ZATCA can reject.
+	"""
+	if invoice.get("billing_references"):
+		return False
+	billing_ref = invoice.get("billing_reference_id")
+	if not billing_ref:
+		return False
+	invoice["billing_references"] = [billing_ref]
+	return True
+
+
 def _patch_billing_references():
 	try:
 		from ksa_compliance.output_models.e_invoice_output_model import Einvoice
@@ -133,11 +150,8 @@ def _patch_billing_references():
 	def get_e_invoice_details(self, invoice_type, *args, **kwargs):
 		out = original(self, invoice_type, *args, **kwargs)
 		try:
-			if self.sales_invoice_doc.get("is_debit_note") or self.sales_invoice_doc.get("is_return"):
-				billing_ref = self.result.get("invoice", {}).get("billing_reference_id")
-				self.result.setdefault("invoice", {})["billing_references"] = (
-					[billing_ref] if billing_ref else []
-				)
+			invoice = self.result.setdefault("invoice", {})
+			_fill_billing_references(invoice)
 		except Exception:
 			# never break invoice generation because of the extra field
 			frappe.log_error(

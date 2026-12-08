@@ -101,6 +101,10 @@ Version policy:
 * **allow cancellation** and **billing references** are feature detected and applied
   on every ksa_compliance version (they simply do nothing if the target no longer
   exists, and log a warning instead of failing silently).
+* The billing-reference patch only fills `invoice.billing_references` when it is
+  empty. ksa_compliance 0.63+ builds that list itself (from `return_against` and
+  additional references) ? overwriting it would drop the BillingReference from
+  credit/debit note XML and ZATCA could reject the invoice.
 * **e_invoice.xml template override** is only applied on ksa_compliance **0.35.x**.
   Newer versions changed the template/model, so it is skipped with an explicit log
   line ? re-check it after every ksa upgrade.

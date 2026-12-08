@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.2.0**, built from the local site
+State of the `sadc_custom` app **v1.2.1**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps
@@ -32,6 +32,8 @@ This is **not** a fixture: a single field whose `options` doctype is missing use
 make Frappe skip the whole `custom_field.json`. Fields are version gated — a field
 whose `options` doctype is absent (e.g. `ZATCA Return Against Reference` on
 ksa_compliance 0.35) is skipped automatically.
+
+Field flags are matched to the original core `DocField`s - e.g. `Sales Invoice.sadc_ref_no` and `Sales Invoice.customer_reference` keep `in_standard_filter = 1`, so the list view sidebar filter still works.
 
 | DocType | Count | Fields |
 |---|---:|---|

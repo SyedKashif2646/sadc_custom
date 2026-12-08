@@ -1,6 +1,6 @@
 # SADC Customisation Inventory
 
-State of the `sadc_custom` app **v1.2.1**, built from the local site
+State of the `sadc_custom` app **v1.2.2**, built from the local site
 `http://172.28.89.82:8001` and cross-checked against live `https://sadc.metadaftr.com`.
 
 ## Apps

@@ -1,22 +1,30 @@
 # Copyright (c) 2026, SADC
 # License: MIT. See LICENSE
-"""Run-time replacements for edits that were made inside ksa_compliance **0.35.x**.
+"""Run-time replacements for edits that used to live inside ksa_compliance source.
 
-These patches replicate the source edits the site used to carry:
+Applied from three places so they survive every way the code can run:
 
+* ``before_request`` / ``before_job``  - web requests and background jobs
+* **import time of** ``hooks.py``      - covers ``bench console`` / ``bench execute``
+  (those do not fire ``before_request``)
+* ``after_migrate``                     - migrate / install processes
+
+What is patched
+---------------
 1. ``prevent_cancellation_of_sales_invoice`` -> no-op
-   (ksa hooks.py had the ``before_cancel`` entries commented out)
+   (the site used to comment out the ksa ``before_cancel`` hooks)
 2. ``Einvoice.get_e_invoice_details`` -> also fills ``invoice.billing_references``
 3. ``e_invoice.xml`` Jinja template -> served from ``sadc_custom/templates/ksa/e_invoice.xml``
 
-They are applied **only on ksa_compliance 0.35.x**, lazily on the first web
-request / background job. 0.63+ keeps its own (newer) implementation - patching
-its internal classes/templates blind could break e-invoice generation. If you
-need one of these behaviours on a newer KSA version, port it explicitly after
-testing against that version.
+Version policy
+--------------
+Patches 1 and 2 are **feature detected** and applied on every ksa_compliance
+version. Patch 3 (the XML template) is only applied on **0.35.x** - newer KSA
+versions changed the template/model and overriding it blind could break e-invoice
+generation; a warning is logged instead of silently doing nothing.
 
-Every patch is independent and fail-safe: one failing patch never blocks the
-others and never breaks a request.
+Everything is idempotent and fail-safe: one failing patch never blocks the others
+and never breaks a request. ``status()`` tells you what actually got applied.
 """
 
 import os
@@ -26,46 +34,101 @@ import frappe
 from sadc_custom.compat import ksa_version
 
 _APPLIED = False
-_PATCHED_SERIES = ("0.35",)
+_TEMPLATE_SERIES = ("0.35",)
 _TEMPLATE_NAME = "ksa_compliance/templates/e_invoice.xml"
 _TEMPLATE_FILE = os.path.join(os.path.dirname(__file__), "templates", "ksa", "e_invoice.xml")
+
+_PATCHED = {"cancellation": False, "billing_references": False, "template": False}
+_WARNED = set()
+
+
+def _warn_once(key: str, message: str):
+	if key in _WARNED:
+		return
+	_WARNED.add(key)
+	try:
+		frappe.logger("sadc_custom").info(f"[runtime_patches] {message}")
+	except Exception:
+		pass
 
 
 def apply(*args, **kwargs):
 	global _APPLIED
 	if _APPLIED:
 		return
-	# mark first so a failure is not retried on every single request
+	# Do not mark applied when there is no site/db yet (e.g. `bench version`),
+	# otherwise a later request in the same process would never patch.
+	if not getattr(frappe.local, "site", None) or not getattr(frappe.local, "db", None):
+		return
 	_APPLIED = True
 
-	if not ksa_version().startswith(_PATCHED_SERIES):
-		return
+	version = ksa_version()
 
-	for patch in (_patch_cancellation_guard, _patch_billing_references, _patch_jinja_loader):
+	for name, patch in (
+		("cancellation", _patch_cancellation_guard),
+		("billing_references", _patch_billing_references),
+	):
 		try:
-			patch()
+			patched = patch()
+			_PATCHED[name] = bool(patched)
+			if not patched:
+				_warn_once(name, f"{name} patch skipped (not available in ksa_compliance {version})")
 		except Exception:
 			frappe.log_error(
-				title=f"sadc_custom: {patch.__name__} skipped",
+				title=f"sadc_custom: {name} patch failed",
 				message=frappe.get_traceback(),
 			)
+
+	if version.startswith(_TEMPLATE_SERIES):
+		try:
+			_PATCHED["template"] = bool(_patch_jinja_loader())
+		except Exception:
+			frappe.log_error(
+				title="sadc_custom: e_invoice.xml template patch failed",
+				message=frappe.get_traceback(),
+			)
+	else:
+		_warn_once(
+			"template",
+			f"e_invoice.xml template override not applied on ksa_compliance {version} "
+			f"(only {', '.join(_TEMPLATE_SERIES)}.x is supported). "
+			"Re-check this after a ksa upgrade.",
+		)
+
+
+def status() -> dict:
+	return {
+		"ksa_version": ksa_version(),
+		"applied": _APPLIED,
+		"patches": dict(_PATCHED),
+		"template_series": list(_TEMPLATE_SERIES),
+	}
 
 
 def _patch_cancellation_guard():
 	from ksa_compliance.standard_doctypes import sales_invoice as ksa_si
 
+	if not hasattr(ksa_si, "prevent_cancellation_of_sales_invoice"):
+		return False
+
 	def prevent_cancellation_of_sales_invoice(self, method=None):
 		return
 
 	ksa_si.prevent_cancellation_of_sales_invoice = prevent_cancellation_of_sales_invoice
+	return True
 
 
 def _patch_billing_references():
-	from ksa_compliance.output_models.e_invoice_output_model import Einvoice
+	try:
+		from ksa_compliance.output_models.e_invoice_output_model import Einvoice
+	except ImportError:
+		return False
 
-	original = Einvoice.get_e_invoice_details
+	original = getattr(Einvoice, "get_e_invoice_details", None)
+	if original is None:
+		return False
 	if getattr(original, "_sadc_patched", False):
-		return
+		return True
 
 	def get_e_invoice_details(self, invoice_type, *args, **kwargs):
 		out = original(self, invoice_type, *args, **kwargs)
@@ -85,6 +148,7 @@ def _patch_billing_references():
 
 	get_e_invoice_details._sadc_patched = True
 	Einvoice.get_e_invoice_details = get_e_invoice_details
+	return True
 
 
 def _patch_jinja_loader():
@@ -92,7 +156,7 @@ def _patch_jinja_loader():
 	from jinja2 import BaseLoader, ChoiceLoader, TemplateNotFound
 
 	if getattr(fj.get_jloader, "_sadc_patched", False):
-		return
+		return True
 
 	class _SADCTemplateLoader(BaseLoader):
 		def get_source(self, environment, template):
@@ -115,3 +179,4 @@ def _patch_jinja_loader():
 
 	get_jloader._sadc_patched = True
 	fj.get_jloader = get_jloader
+	return True

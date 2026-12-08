@@ -91,10 +91,21 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
 Fields that reference 0.63-only doctypes are skipped on 0.35 and created
 automatically after the next migrate on 0.63+.
 
-`runtime_patches.py` is version gated: it only patches ksa_compliance **0.35.x**
-(those patches replicate 0.35 source edits). On 0.63+ its internal classes and the
-`e_invoice.xml` template are left untouched, because patching them blind could
-break e-invoice generation. Each patch is independent and fail-safe.
+`runtime_patches.py` is applied from **three** places: `before_request`,
+`before_job`, and at **hooks import time** ? the last one covers `bench console`
+and `bench execute`, where the first two never fire.
+
+Version policy:
+
+* **allow cancellation** and **billing references** are feature detected and applied
+  on every ksa_compliance version (they simply do nothing if the target no longer
+  exists, and log a warning instead of failing silently).
+* **e_invoice.xml template override** is only applied on ksa_compliance **0.35.x**.
+  Newer versions changed the template/model, so it is skipped with an explicit log
+  line ? re-check it after every ksa upgrade.
+
+`runtime_patches.status()` returns what was actually applied in the current
+process. Each patch is independent and fail-safe.
 
 ## Notifications
 

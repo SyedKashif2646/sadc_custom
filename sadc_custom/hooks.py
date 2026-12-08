@@ -29,6 +29,17 @@ override_doctype_class = {
 before_request = ["sadc_custom.runtime_patches.apply"]
 before_job = ["sadc_custom.runtime_patches.apply"]
 
+# `before_request` / `before_job` do not run for `bench console` or `bench execute`.
+# Applying once while hooks are being loaded (which happens before any document
+# method, including cancel) covers those CLI cases too. Failures are swallowed so
+# hook loading can never break.
+try:
+	from sadc_custom.runtime_patches import apply as _apply_runtime_patches
+
+	_apply_runtime_patches()
+except Exception:
+	pass
+
 # Re-apply idempotent setup after every migrate (fields, module tags,
 # notification flags, Home workspace). This runs after ksa_compliance's own
 # custom/*.json sync, so it wins.

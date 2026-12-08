@@ -22,23 +22,16 @@ doctype_js = {"Sales Invoice": "public/js/sales_invoice.js"}
 override_doctype_class = {
 	"Sales Order": "sadc_custom.overrides.sales_order.SADCSalesOrder",
 	"Notification": "sadc_custom.overrides.notification.SADCNotification",
+	"Sales Invoice": "sadc_custom.overrides.sales_invoice.SADCSalesInvoice",
+	"POS Invoice": "sadc_custom.overrides.pos_invoice.SADCPOSInvoice",
 }
 
 # ksa_compliance run-time patches (replace edits made inside ksa_compliance 0.35.0).
-# Applied lazily on first web request / background job in each process.
+# Applied on every web request / background job. CLI (bench console / bench execute)
+# is covered by the Sales Invoice / POS Invoice class overrides, which call apply()
+# before validate/cancel - `before_request` never fires there.
 before_request = ["sadc_custom.runtime_patches.apply"]
 before_job = ["sadc_custom.runtime_patches.apply"]
-
-# `before_request` / `before_job` do not run for `bench console` or `bench execute`.
-# Applying once while hooks are being loaded (which happens before any document
-# method, including cancel) covers those CLI cases too. Failures are swallowed so
-# hook loading can never break.
-try:
-	from sadc_custom.runtime_patches import apply as _apply_runtime_patches
-
-	_apply_runtime_patches()
-except Exception:
-	pass
 
 # Re-apply idempotent setup after every migrate (fields, module tags,
 # notification flags, Home workspace). This runs after ksa_compliance's own

@@ -91,9 +91,10 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
 Fields that reference 0.63-only doctypes are skipped on 0.35 and created
 automatically after the next migrate on 0.63+.
 
-`runtime_patches.py` is applied from **three** places: `before_request`,
-`before_job`, and at **hooks import time** ? the last one covers `bench console`
-and `bench execute`, where the first two never fire.
+`runtime_patches.py` is applied from `before_request` / `before_job`, **and** from
+the `Sales Invoice` / `POS Invoice` class overrides (`validate` and `cancel` call
+`apply()` before `super()`). The overrides are what cover `bench console` and
+`bench execute`, where `before_request` never fires.
 
 Version policy:
 

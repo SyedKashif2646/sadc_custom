@@ -135,6 +135,15 @@ no longer defines the field - a v14 site or a fresh v16 site gets nothing.
 
 Add new entries to ``LEGACY_FIELDS`` in `sadc_custom/legacy_fields.py`.
 
+## Frappe v16 note: File field permissions
+
+Frappe v16 enforces **field level permissions** in `frappe.get_list` / `frappe.get_all`.
+Filtering `File` on `attached_to_name` throws
+`You do not have permission to access field: File.attached_to_name` - which broke the
+SADC print formats and XML helpers. Print formats and `sadc_custom/compat.py` therefore
+look files up with `frappe.db.get_all` (DB level, no permission layer). This works
+unchanged on v14 and v15.
+
 ## Migrate flow (why order matters)
 
 ```

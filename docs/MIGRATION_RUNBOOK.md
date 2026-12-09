@@ -1,4 +1,4 @@
-# Migration runbook — `sadc_custom` v1.3.0
+# Migration runbook — `sadc_custom` v1.3.1
 
 Goal: one app owns every SADC customisation, ERPNext / KSA core stays stock, and
 the site is safe to upgrade. **Nothing here was executed by the agent** — the app

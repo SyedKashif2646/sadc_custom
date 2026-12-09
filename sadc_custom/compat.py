@@ -53,7 +53,9 @@ def get_additional_fields(docname: str):
 
 def _read_xml_files(doc, name_contains: tuple[str, ...] = ()) -> list[tuple[str, str]]:
 	found = []
-	for attachment in frappe.get_all(
+	# DB level query: v16 enforces field level permissions on frappe.get_all/get_list
+	# for File.attached_to_name, which breaks print rendering and this helper.
+	for attachment in frappe.db.get_all(
 		"File",
 		filters={"attached_to_doctype": doc.doctype, "attached_to_name": doc.name},
 		fields=["name", "file_name"],

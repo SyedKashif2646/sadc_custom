@@ -38,10 +38,15 @@ before_job = ["sadc_custom.runtime_patches.apply"]
 # custom/*.json sync, so it wins.
 after_migrate = [
 	"sadc_custom.custom_fields.make_custom_fields",
+	"sadc_custom.legacy_fields.ensure_legacy_fields",
 	"sadc_custom.setup.ensure_property_setter_modules",
 	"sadc_custom.setup.ensure_site_notifications",
 	"sadc_custom.setup_workspace.ensure_home_shortcut",
 ]
+
+# Runs *before* schema sync and before ERPNext's post_model_sync patches - needed
+# because some v14 patches read fields that v15/v16 removed from the DocType.
+before_migrate = ["sadc_custom.legacy_fields.ensure_legacy_fields"]
 
 # Install order dependency. ksa_compliance and hrms are also expected on the site
 # because the Sales Invoice / HR doctypes are customised around them, but the app

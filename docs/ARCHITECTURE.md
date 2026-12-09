@@ -121,6 +121,20 @@ notifications have no template module anywhere, so they must stay
 migrate. `overrides/notification.py` additionally makes
 `load_standard_properties()` a no-op as a safety net.
 
+## Legacy fields for ERPNext's own v14 patches
+
+`legacy_fields.py` (run from `before_migrate`, before schema sync and before
+ERPNext's `post_model_sync` patches) re-creates fields that newer ERPNext versions
+removed from the DocType JSON but older patches still read. It only acts while the
+patch is still pending (`Patch Log` check) and only when the installed ERPNext JSON
+no longer defines the field - a v14 site or a fresh v16 site gets nothing.
+
+| Field | Needed by |
+|---|---|
+| `Accounts Settings.acc_frozen_upto` (Date) | `erpnext.patches.v14_0.single_to_multi_dunning` |
+
+Add new entries to ``LEGACY_FIELDS`` in `sadc_custom/legacy_fields.py`.
+
 ## Migrate flow (why order matters)
 
 ```

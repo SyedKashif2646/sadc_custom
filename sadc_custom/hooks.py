@@ -31,6 +31,7 @@ override_doctype_class = {
 doc_events = {
 	"Sales Invoice Additional Fields": {
 		"on_update": "sadc_custom.api.attach_qr_to_invoice",
+		"on_update_after_submit": "sadc_custom.api.attach_qr_to_invoice",
 	},
 }
 

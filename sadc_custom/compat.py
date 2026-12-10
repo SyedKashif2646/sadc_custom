@@ -65,7 +65,12 @@ def _read_xml_files(doc, name_contains: tuple[str, ...] = ()) -> list[tuple[str,
 			continue
 		if name_contains and not any(token in file_name for token in name_contains):
 			continue
-		content = frappe.get_doc("File", attachment["name"]).get_content()
+		try:
+			content = frappe.get_doc("File", attachment["name"]).get_content()
+		except Exception:
+			# A stale File row (file removed from the disk) must not break the
+			# whole PDF generation; skip it and use the next source.
+			continue
 		if isinstance(content, bytes):
 			content = content.decode("utf-8", "replace")
 		found.append((file_name, content))

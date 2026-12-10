@@ -253,10 +253,9 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 			)
 		)
 
-	# The XML is embedded in the PDF only - it is not attached as a separate
-	# file any more.  Keep the QR image attached and drop the legacy XML copy.
+	# Keep the QR image in the attachments list (the print format can also use
+	# it as a fallback on ksa versions without ``qr_image_src``).
 	_ensure_qr_attached(doctype, docname)
-	_remove_invoice_xml_attachments(doctype, docname)
 
 	html = _inline_local_images(frappe.get_print(doctype, docname))
 	pdf_options = {
@@ -268,6 +267,10 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 	pdf_bytes = _embed_xml_in_pdf(
 		frappe.utils.pdf.get_pdf(html, options=pdf_options), xml_files
 	)
+
+	# The XML is embedded in the PDF only - it is not attached as a separate
+	# file any more.  Drop the copy the old "Prepare XML" button created.
+	_remove_invoice_xml_attachments(doctype, docname)
 
 	from frappe.utils.file_manager import save_file
 

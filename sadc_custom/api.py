@@ -35,6 +35,16 @@ _IMG_SRC_RE = re.compile(
 	re.IGNORECASE | re.DOTALL,
 )
 
+# ``background-image: url(...)`` in inline CSS.
+_CSS_URL_RE = re.compile(r"url\(\s*(['\"]?)([^)'\"]+?)\1\s*\)", re.IGNORECASE)
+
+# 1x1 transparent PNG.  Used instead of a local image that cannot be read so
+# that wkhtmltopdf never aborts on a broken/missing file.
+_TRANSPARENT_PNG = (
+	"data:image/png;base64,"
+	"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+)
+
 # Image extensions that count as an attached invoice QR code.
 _IMAGE_EXTENSIONS = (".png", ".jpg", ".jpeg")
 
@@ -79,23 +89,36 @@ def _embed_xml_in_pdf(pdf_bytes: bytes, files: list[tuple[str, bytes]]) -> bytes
 	return buffer.getvalue()
 
 
-def _data_uri_for_local_image(src: str) -> str | None:
-	"""Return a ``data:`` URI for a site-local image, or ``None``.
+def _local_file_path(src: str) -> str | None:
+	"""Return the site file path behind ``src``, or ``None``.
 
-	Only ``/files`` and ``/private/files`` URLs are handled.  Remote URLs and
-	images that are already data URIs are left untouched.
+	Handles relative URLs, URLs already expanded to this site, and absolute
+	URLs that still point to a ``/files`` path.
 	"""
 	src = (src or "").strip()
-	if not src or src.startswith(("data:", "http://", "https://", "//")):
+	if not src or src.startswith(("data:", "//")):
 		return None
 
 	# A template may already have expanded the URL to this site's base URL.
 	site_url = frappe.utils.get_url().rstrip("/")
 	if src.startswith(site_url + "/"):
 		src = src[len(site_url) :]
+	elif src.startswith(("http://", "https://")):
+		path = urlparse(src).path
+		if not path.startswith(("/files/", "/private/files/")):
+			return None
+		src = path
 
 	path = unquote(urlparse(src).path)
 	if not path.startswith(("/files/", "/private/files/")):
+		return None
+	return path
+
+
+def _data_uri_for_local_image(src: str) -> str | None:
+	"""Return a ``data:`` URI for a site-local image, or ``None``."""
+	path = _local_file_path(src)
+	if not path:
 		return None
 
 	try:
@@ -121,19 +144,32 @@ def _inline_local_images(html: str) -> str:
 	file URLs containing spaces (for example the company logo) cannot always be
 	resolved.  Embedding the bytes avoids both the network and the file system,
 	so the same code works on v14, v15 and v16.
+
+	If a local image cannot be read (for example a stale company logo), it is
+	replaced with a transparent pixel instead of being left in the HTML -
+	wkhtmltopdf treats a broken image as a fatal error.
 	"""
 
-	def replace(match):
+	def replace_img(match):
 		prefix, quote, quoted_src, bare_src = match.groups()
 		src = quoted_src if quote else bare_src
-		data_uri = _data_uri_for_local_image(src)
-		if not data_uri:
+		if not _local_file_path(src):
 			return match.group(0)
+
+		data_uri = _data_uri_for_local_image(src) or _TRANSPARENT_PNG
 		if quote:
 			return f"{prefix}{quote}{data_uri}{quote}"
 		return f"{prefix}{data_uri}"
 
-	return _IMG_SRC_RE.sub(replace, html)
+	def replace_css(match):
+		quote, src = match.groups()
+		if not _local_file_path(src):
+			return match.group(0)
+		data_uri = _data_uri_for_local_image(src) or _TRANSPARENT_PNG
+		return f'url("{data_uri}")'
+
+	html = _IMG_SRC_RE.sub(replace_img, html)
+	return _CSS_URL_RE.sub(replace_css, html)
 
 
 def _qr_image(doctype: str, docname: str) -> str | None:
@@ -158,8 +194,11 @@ def _qr_image(doctype: str, docname: str) -> str | None:
 		return None
 
 
-def _ensure_qr_attached(doctype: str, docname: str) -> None:
+def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> None:
 	"""Make sure the invoice QR image is available in the attachments list."""
+	if not docname:
+		return
+
 	attached = frappe.db.get_all(
 		"File",
 		filters={"attached_to_doctype": doctype, "attached_to_name": docname},
@@ -170,7 +209,7 @@ def _ensure_qr_attached(doctype: str, docname: str) -> None:
 	):
 		return
 
-	qr = _qr_image(doctype, docname)
+	qr = qr or _qr_image(doctype, docname)
 	if not qr:
 		return
 
@@ -196,6 +235,29 @@ def _ensure_qr_attached(doctype: str, docname: str) -> None:
 			title="SADC: QR attachment failed",
 			message=f"{doctype} {docname}\n{frappe.get_traceback()}",
 		)
+
+
+def attach_qr_to_invoice(doc, method=None):
+	"""Attach the QR image to the invoice as soon as ksa generates it.
+
+	Registered as ``Sales Invoice Additional Fields -> on_update``.  The field
+	only fires once the ZATCA response (and therefore ``qr_code``) is available,
+	both for synchronous and background/queued e-invoice generation.
+	"""
+	if not doc.get("qr_code"):
+		return
+
+	invoice = doc.get("sales_invoice")
+	if not invoice:
+		return
+
+	doctype = doc.get("invoice_doctype") or "Sales Invoice"
+	try:
+		qr = getattr(doc, "qr_image_src", None)
+	except Exception:
+		qr = None
+
+	_ensure_qr_attached(doctype, invoice, qr=qr)
 
 
 def _remove_invoice_xml_attachments(doctype: str, docname: str, siaf=None) -> None:

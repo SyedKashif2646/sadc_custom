@@ -26,6 +26,14 @@ override_doctype_class = {
 	"POS Invoice": "sadc_custom.overrides.pos_invoice.SADCPOSInvoice",
 }
 
+# Attach the invoice QR image automatically once ksa_compliance has generated
+# it (the ZATCA response may arrive synchronously or from a background job).
+doc_events = {
+	"Sales Invoice Additional Fields": {
+		"on_update": "sadc_custom.api.attach_qr_to_invoice",
+	},
+}
+
 # ksa_compliance run-time patches (replace edits made inside ksa_compliance 0.35.0).
 # Applied on every web request / background job. CLI (bench console / bench execute)
 # is covered by the Sales Invoice / POS Invoice class overrides, which call apply()

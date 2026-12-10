@@ -94,11 +94,13 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
   attaches a copy to the invoice, so the attachments list stays limited to the
   invoice QR image and the generated PDF.
 * `attach_xml_to_pdf` embeds the XML **inside** the PDF and attaches only the PDF.
-  Before rendering it inlines local `img` sources (`/files`, `/private/files`) as
-  data URIs. This avoids wkhtmltopdf's broken-image failures (spaces in file
-  names, network access disabled on newer Frappe) on v14, v15 and v16 alike.
-* The invoice QR image is attached automatically (once) when the button is used,
-  and the print format always renders the QR as a data URI.
+  Before rendering it inlines local `img` sources and CSS `url()` values
+  (`/files`, `/private/files`) as data URIs. If a local image is missing/stale it
+  is replaced with a 1x1 transparent pixel, because wkhtmltopdf treats any broken
+  image as a fatal error. The same code works on v14, v15 and v16.
+* The invoice QR image is attached automatically as soon as ksa_compliance
+  generates it (`Sales Invoice Additional Fields -> on_update`, synchronous or
+  background), and again just before the PDF is created.
 * XML copies created by older app versions are removed when the invoice's
   Additional Fields document still has `invoice_xml` (no data is lost).
 

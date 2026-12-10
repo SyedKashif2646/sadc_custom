@@ -32,6 +32,7 @@ sadc_custom/
 | Notifications | `fixtures/notification.json` | fixture sync, then `setup.ensure_site_notifications` |
 | Print Formats | `fixtures/print_format.json` | fixture sync |
 | Client Scripts | `fixtures/client_script.json` | fixture sync |
+| Roles (`Proforma Invoice Creator`, `Financial Manager`) | `sadc_custom/permissions.py` | `before_install` + `after_migrate` |
 | Role permissions | `data/*.json` | `patches/v1_0/sync_proforma_invoice_creator.py` |
 | Form JS | `public/js/sales_invoice.js` | `doctype_js` |
 | Server methods | `api.py` | whitelisted |

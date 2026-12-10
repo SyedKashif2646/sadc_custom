@@ -29,6 +29,12 @@ override_doctype_class = {
 # Attach the invoice QR image automatically once ksa_compliance has generated
 # it (the ZATCA response may arrive synchronously or from a background job).
 doc_events = {
+	"Sales Invoice": {
+		"on_submit": "sadc_custom.api.attach_qr_on_invoice_submit",
+	},
+	"POS Invoice": {
+		"on_submit": "sadc_custom.api.attach_qr_on_invoice_submit",
+	},
 	"Sales Invoice Additional Fields": {
 		"on_update": "sadc_custom.api.attach_qr_to_invoice",
 	},

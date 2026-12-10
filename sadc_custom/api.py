@@ -237,6 +237,16 @@ def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> No
 		)
 
 
+def attach_qr_on_invoice_submit(doc, method=None):
+	"""Attach an already available QR image when the invoice is submitted.
+
+	Usually the QR only exists after ZATCA responds, in which case
+	:func:`attach_qr_to_invoice` (Additional Fields ``on_update``) attaches it.
+	This hook covers pre-computed invoices where the QR is ready up front.
+	"""
+	_ensure_qr_attached(doc.doctype, doc.name)
+
+
 def attach_qr_to_invoice(doc, method=None):
 	"""Attach the QR image to the invoice as soon as ksa generates it.
 

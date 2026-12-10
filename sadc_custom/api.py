@@ -262,7 +262,6 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 		# A missing/blocked logo must not abort the whole PDF; the QR code is
 		# embedded as a data URI and is always available.
 		"load-error-handling": "ignore",
-		"load-media-error-handling": "ignore",
 	}
 	pdf_bytes = _embed_xml_in_pdf(
 		frappe.utils.pdf.get_pdf(html, options=pdf_options), xml_files

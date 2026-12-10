@@ -8,8 +8,13 @@ migrated from v14). This module creates them as Custom Fields **only when they a
 missing** - an existing field (DocField or Custom Field) is never touched, so v14 /
 v15 / migrated sites keep their original module and data.
 
-Currently needed:
-    Company.company_name_in_arabic  (used by the SADC invoice / proforma headers)
+Needed by the SADC print formats (English + Arabic invoice / proforma headers):
+
+    Company.company_name_in_arabic
+    Customer.customer_name_in_arabic
+    Address.address_in_arabic
+    Sales Invoice.customer_name_in_arabic   (read only, fetched from Customer)
+    Sales Order.customer_name_in_arabic     (read only, fetched from Customer)
 """
 
 import frappe
@@ -24,6 +29,44 @@ COMPAT_FIELDS = [
 			"label": "Company Name In Arabic",
 			"fieldtype": "Data",
 			"insert_after": "company_name",
+		},
+	},
+	{
+		"doctype": "Customer",
+		"field": {
+			"fieldname": "customer_name_in_arabic",
+			"label": "Customer Name in Arabic",
+			"fieldtype": "Data",
+			"insert_after": "customer_name",
+		},
+	},
+	{
+		"doctype": "Address",
+		"field": {
+			"fieldname": "address_in_arabic",
+			"label": "Address in Arabic",
+			"fieldtype": "Data",
+			"insert_after": "address_line2",
+		},
+	},
+	{
+		"doctype": "Sales Invoice",
+		"field": {
+			"fieldname": "customer_name_in_arabic",
+			"label": "Customer Name in Arabic",
+			"fieldtype": "Read Only",
+			"insert_after": "customer_name",
+			"fetch_from": "customer.customer_name_in_arabic",
+		},
+	},
+	{
+		"doctype": "Sales Order",
+		"field": {
+			"fieldname": "customer_name_in_arabic",
+			"label": "Customer Name in Arabic",
+			"fieldtype": "Read Only",
+			"insert_after": "customer_name",
+			"fetch_from": "customer.customer_name_in_arabic",
 		},
 	},
 ]

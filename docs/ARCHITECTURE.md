@@ -145,6 +145,10 @@ the original module and data stay untouched.
 | Field | Used by |
 |---|---|
 | `Company.company_name_in_arabic` | SADC Sales Invoice / Proforma headers |
+| `Customer.customer_name_in_arabic` | SADC header (Arabic customer name) |
+| `Address.address_in_arabic` | SADC header (Arabic address) |
+| `Sales Invoice.customer_name_in_arabic` | read only, fetched from Customer |
+| `Sales Order.customer_name_in_arabic` | read only, fetched from Customer |
 
 Add new entries to ``COMPAT_FIELDS`` in `sadc_custom/compat_fields.py`.
 

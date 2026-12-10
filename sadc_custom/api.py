@@ -304,23 +304,25 @@ def _attach_xml_files(doctype: str, docname: str, files: list[tuple[str, bytes]]
 	if not docname or not files:
 		return
 
-	existing = {
-		(row.get("file_name") or "").lower()
+	from frappe.utils.file_manager import get_content_hash, save_file
+
+	existing_hashes = {
+		row.get("content_hash")
 		for row in frappe.db.get_all(
 			"File",
 			filters={"attached_to_doctype": doctype, "attached_to_name": docname},
-			fields=["file_name"],
+			fields=["content_hash"],
 		)
+		if row.get("content_hash")
 	}
 
-	from frappe.utils.file_manager import save_file
-
 	for file_name, content in files:
-		if (file_name or "").lower() in existing:
+		content_hash = get_content_hash(content)
+		if content_hash in existing_hashes:
 			continue
 		try:
 			save_file(file_name, content, doctype, docname, is_private=True)
-			existing.add(file_name.lower())
+			existing_hashes.add(content_hash)
 		except Exception:
 			frappe.log_error(
 				title="SADC: XML attachment failed",

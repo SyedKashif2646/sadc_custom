@@ -90,11 +90,11 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
 
 ### Attachments and PDF generation
 
-* `download_xml` ("Prepare XML") only streams the XML to the browser. It never
-  attaches a copy to the invoice, so the attachments list stays limited to the
-  invoice QR image and the generated PDF.
-* `attach_xml_to_pdf` embeds the XML **inside** the PDF and attaches only the PDF.
-  Before rendering it inlines local `img` sources and CSS `url()` values
+* `download_xml` ("Prepare XML") only streams the XML to the browser; it does
+  not attach anything.
+* `attach_xml_to_pdf` embeds the XML **inside** the PDF and attaches the PDF
+  together with the signed XML (Additional Fields) files. Before rendering it
+  inlines local `img` sources and CSS `url()` values
   (`/files`, `/private/files`) as data URIs. If a local image is missing/stale it
   is replaced with a 1x1 transparent pixel, because wkhtmltopdf treats any broken
   image as a fatal error. If wkhtmltopdf still reports a broken image (for
@@ -103,9 +103,10 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
   v14, v15 and v16.
 * The invoice QR image is attached automatically as soon as ksa_compliance
   generates it (`Sales Invoice Additional Fields -> on_update`, synchronous or
-  background), and again just before the PDF is created.
-* XML copies created by older app versions are removed when the invoice's
-  Additional Fields document still has `invoice_xml` (no data is lost).
+  background), and again just before the PDF is created, so it is present on
+  submit even if the "Attach XML To PDF" button is never pressed.
+* XML files are attached once per file name, together with the PDF, so repeated
+  button clicks do not create duplicates.
 
 Fields that reference 0.63-only doctypes are skipped on 0.35 and created
 automatically after the next migrate on 0.63+.

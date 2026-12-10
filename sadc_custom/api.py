@@ -295,39 +295,36 @@ def attach_qr_to_invoice(doc, method=None):
 	_ensure_qr_attached(doctype, invoice, qr=qr)
 
 
-def _remove_invoice_xml_attachments(doctype: str, docname: str, siaf=None) -> None:
-	"""Remove XML copies that the old "Prepare XML" button attached to invoices.
+def _attach_xml_files(doctype: str, docname: str, files: list[tuple[str, bytes]]) -> None:
+	"""Attach the signed XML files next to the generated PDF.
 
-	The signed XML now lives on the Sales Invoice Additional Fields document
-	(``invoice_xml``), so a second copy on the invoice only clutters the
-	attachments list.  The file is kept when it is the only source of the XML.
+	They are attached together with the PDF (the "Attach XML To PDF" action),
+	never on submit, and only once per file name.
 	"""
-	if not docname:
+	if not docname or not files:
 		return
 
-	if siaf is None:
-		try:
-			siaf = get_additional_fields(docname)
-		except frappe.ValidationError:
-			return
+	existing = {
+		(row.get("file_name") or "").lower()
+		for row in frappe.db.get_all(
+			"File",
+			filters={"attached_to_doctype": doctype, "attached_to_name": docname},
+			fields=["file_name"],
+		)
+	}
 
-	if not siaf.get("invoice_xml"):
-		return
+	from frappe.utils.file_manager import save_file
 
-	for attachment in frappe.db.get_all(
-		"File",
-		filters={"attached_to_doctype": doctype, "attached_to_name": docname},
-		fields=["name", "file_name"],
-	):
-		file_name = (attachment.get("file_name") or "").lower()
-		if not file_name.endswith(".xml") or "additionalfields" not in file_name:
+	for file_name, content in files:
+		if (file_name or "").lower() in existing:
 			continue
 		try:
-			frappe.delete_doc("File", attachment["name"], ignore_permissions=True, force=True)
+			save_file(file_name, content, doctype, docname, is_private=True)
+			existing.add(file_name.lower())
 		except Exception:
 			frappe.log_error(
-				title="SADC: XML attachment cleanup failed",
-				message=f"{doctype} {docname}\n{frappe.get_traceback()}",
+				title="SADC: XML attachment failed",
+				message=f"{doctype} {docname} {file_name}\n{frappe.get_traceback()}",
 			)
 
 
@@ -379,13 +376,14 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 			xml_files,
 		)
 
-	# The XML is embedded in the PDF only - it is not attached as a separate
-	# file any more.  Drop the copy the old "Prepare XML" button created.
-	_remove_invoice_xml_attachments(doctype, docname)
-
 	from frappe.utils.file_manager import save_file
 
 	file_doc = save_file(f"{docname}.pdf", pdf_bytes, doctype, docname, is_private=True)
+
+	# Attach the Additional Fields (signed XML) together with the PDF.  The XML
+	# is still embedded inside the PDF as well.
+	_attach_xml_files(doctype, docname, xml_files)
+
 	return {"file_url": file_doc.file_url}
 
 
@@ -393,8 +391,8 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 def download_xml(id: str):
 	"""Download the ZATCA XML of a Sales Invoice Additional Fields document.
 
-	The XML is only streamed to the browser.  It is no longer attached to the
-	invoice, so the attachments list stays limited to the PDF and the QR code.
+	The XML is only streamed to the browser here.  It is attached to the
+	invoice together with the PDF by the "Attach XML To PDF" action.
 	"""
 	frappe.has_permission(ADDITIONAL_FIELDS, "read", id, throw=True)
 
@@ -402,10 +400,6 @@ def download_xml(id: str):
 	xml_content = get_signed_xml(siaf)
 	if not xml_content:
 		frappe.throw(_("No XML content found to download."))
-
-	# Clean up copies created by older versions of this button.
-	invoice_doctype = siaf.get("invoice_doctype") or "Sales Invoice"
-	_remove_invoice_xml_attachments(invoice_doctype, siaf.get("sales_invoice"), siaf)
 
 	frappe.response.filename = f"{siaf.name}.xml"
 	frappe.response.filecontent = xml_content

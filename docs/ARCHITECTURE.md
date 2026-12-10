@@ -97,7 +97,10 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
   Before rendering it inlines local `img` sources and CSS `url()` values
   (`/files`, `/private/files`) as data URIs. If a local image is missing/stale it
   is replaced with a 1x1 transparent pixel, because wkhtmltopdf treats any broken
-  image as a fatal error. The same code works on v14, v15 and v16.
+  image as a fatal error. If wkhtmltopdf still reports a broken image (for
+  example an unreachable external image), the PDF is retried with every non-data
+  image blanked out, so QR and text are always produced. The same code works on
+  v14, v15 and v16.
 * The invoice QR image is attached automatically as soon as ksa_compliance
   generates it (`Sales Invoice Additional Fields -> on_update`, synchronous or
   background), and again just before the PDF is created.

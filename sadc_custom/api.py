@@ -172,6 +172,31 @@ def _inline_local_images(html: str) -> str:
 	return _CSS_URL_RE.sub(replace_css, html)
 
 
+def _blank_remote_images(html: str) -> str:
+	"""Last-resort cleanup: keep data URIs, blank every other image.
+
+	Used only if wkhtmltopdf still reports a broken image after local images
+	have been embedded (for example an image hosted on an unreachable domain).
+	"""
+
+	def replace_img(match):
+		prefix, quote, quoted_src, bare_src = match.groups()
+		src = quoted_src if quote else bare_src
+		if src.startswith("data:"):
+			return match.group(0)
+		if quote:
+			return f"{prefix}{quote}{_TRANSPARENT_PNG}{quote}"
+		return f"{prefix}{_TRANSPARENT_PNG}"
+
+	def replace_css(match):
+		quote, src = match.groups()
+		if src.startswith("data:"):
+			return match.group(0)
+		return "none"
+
+	return _CSS_URL_RE.sub(replace_css, _IMG_SRC_RE.sub(replace_img, html))
+
+
 def _qr_image(doctype: str, docname: str) -> str | None:
 	"""QR code of an invoice as a data URI or file URL, whatever the ksa version."""
 	try:
@@ -335,9 +360,24 @@ def attach_xml_to_pdf(docname: str, doctype: str = "Sales Invoice"):
 		# embedded as a data URI and is always available.
 		"load-error-handling": "ignore",
 	}
-	pdf_bytes = _embed_xml_in_pdf(
-		frappe.utils.pdf.get_pdf(html, options=pdf_options), xml_files
-	)
+	try:
+		pdf_bytes = _embed_xml_in_pdf(
+			frappe.utils.pdf.get_pdf(html, options=pdf_options), xml_files
+		)
+	except frappe.ValidationError as exc:
+		if "broken image" not in str(exc).lower():
+			raise
+		# wkhtmltopdf still found an unreachable image (for example an external
+		# logo).  Generate the PDF without non-data images rather than failing.
+		frappe.logger("sadc_custom").warning(
+			"SADC: retrying PDF generation without remote images for %s %s",
+			doctype,
+			docname,
+		)
+		pdf_bytes = _embed_xml_in_pdf(
+			frappe.utils.pdf.get_pdf(_blank_remote_images(html), options=pdf_options),
+			xml_files,
+		)
 
 	# The XML is embedded in the PDF only - it is not attached as a separate
 	# file any more.  Drop the copy the old "Prepare XML" button created.

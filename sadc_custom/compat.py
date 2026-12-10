@@ -17,6 +17,8 @@ Everything here is feature-detected, never version-string based, so it keeps
 working on versions newer than 0.63 as well.
 """
 
+import hashlib
+
 import frappe
 from frappe import _
 
@@ -115,7 +117,9 @@ def xml_files_for_invoice(docname: str, doctype: str = "Sales Invoice") -> list[
 		data = content.encode("utf-8") if isinstance(content, str) else content
 		if not data:
 			return
-		key = f"{file_name}:{hash(data)}"
+		# De-duplicate by content, not by name: the same signed XML can be
+		# present both as the Additional Fields value and as an attached file.
+		key = hashlib.sha256(data).hexdigest()
 		if key in seen:
 			return
 		seen.add(key)

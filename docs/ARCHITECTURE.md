@@ -135,6 +135,15 @@ no longer defines the field - a v14 site or a fresh v16 site gets nothing.
 
 Add new entries to ``LEGACY_FIELDS`` in `sadc_custom/legacy_fields.py`.
 
+## v16 note: `item_wise_tax_detail` was removed
+
+ERPNext v16 deleted `Sales Taxes and Charges.item_wise_tax_detail`. The SADC print
+formats parsed it with `json.loads(row.item_wise_tax_detail)`, which crashed with
+`the JSON object must be str, bytes or bytearray, not DebugUndefined`. They now read
+the value only when it exists and fall back to `row.rate` / `tax_amount`, so the
+output on v14/v15 is unchanged and v16 renders. The Jinja namespace hack
+`{% set total.amount = ... %}` was also replaced by a normal variable (Jinja 3 safe).
+
 ## Compat fields (fields KSA stopped creating)
 
 `compat_fields.py` creates a few fields **only when they are missing**. Some

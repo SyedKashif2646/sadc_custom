@@ -88,6 +88,20 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
   from legacy invoice attachments, de-duplicated.
 * `api.attach_xml_to_pdf` embeds them with PyMuPDF (pypdf fallback).
 
+### Attachments and PDF generation
+
+* `download_xml` ("Prepare XML") only streams the XML to the browser. It never
+  attaches a copy to the invoice, so the attachments list stays limited to the
+  invoice QR image and the generated PDF.
+* `attach_xml_to_pdf` embeds the XML **inside** the PDF and attaches only the PDF.
+  Before rendering it inlines local `img` sources (`/files`, `/private/files`) as
+  data URIs. This avoids wkhtmltopdf's broken-image failures (spaces in file
+  names, network access disabled on newer Frappe) on v14, v15 and v16 alike.
+* The invoice QR image is attached automatically (once) when the button is used,
+  and the print format always renders the QR as a data URI.
+* XML copies created by older app versions are removed when the invoice's
+  Additional Fields document still has `invoice_xml` (no data is lost).
+
 Fields that reference 0.63-only doctypes are skipped on 0.35 and created
 automatically after the next migrate on 0.63+.
 

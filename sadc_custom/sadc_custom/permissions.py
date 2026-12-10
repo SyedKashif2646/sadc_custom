@@ -12,6 +12,7 @@ import json
 import frappe
 
 ROLE = "Proforma Invoice Creator"
+FINANCIAL_MANAGER_ROLE = "Financial Manager"
 PERMISSION_FILE = "proforma_invoice_creator_permissions.json"
 
 PERMISSION_FLAGS = [
@@ -32,18 +33,31 @@ PERMISSION_FLAGS = [
 ]
 
 
-def ensure_role() -> None:
-	if frappe.db.exists("Role", ROLE):
-		return
+def ensure_role(role_name: str = ROLE) -> bool:
+	"""Create a desk role when it is missing.  Returns ``True`` when created."""
+	if frappe.db.exists("Role", role_name):
+		return False
 
 	frappe.get_doc(
 		{
 			"doctype": "Role",
-			"role_name": ROLE,
+			"role_name": role_name,
 			"desk_access": 1,
 		}
 	).insert(ignore_permissions=True)
 	frappe.clear_cache()
+	return True
+
+
+def ensure_roles() -> None:
+	"""Roles referenced by the shipped workflows and notifications.
+
+	ERPNext does not provide these roles on every site (in particular on a fresh
+	test site), and a missing role leaves the workflow/notification references
+	dangling.  Idempotent, so it is safe on every install and migrate.
+	"""
+	for role_name in (ROLE, FINANCIAL_MANAGER_ROLE):
+		ensure_role(role_name)
 
 
 def sync_proforma_invoice_creator() -> int:
@@ -51,7 +65,7 @@ def sync_proforma_invoice_creator() -> int:
 
 	Idempotent: safe to run on every install / migrate.
 	"""
-	ensure_role()
+	ensure_roles()
 
 	path = frappe.get_app_path("sadc_custom", "data", PERMISSION_FILE)
 	with open(path, encoding="utf-8") as handle:

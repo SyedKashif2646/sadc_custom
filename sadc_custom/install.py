@@ -7,7 +7,7 @@ from frappe import _
 
 from sadc_custom.custom_fields import CUSTOM_FIELDS, make_custom_fields
 from sadc_custom.compat_fields import ensure_compat_fields
-from sadc_custom.sadc_custom.permissions import sync_proforma_invoice_creator
+from sadc_custom.sadc_custom.permissions import ensure_roles, sync_proforma_invoice_creator
 from sadc_custom.setup import ensure_site_notifications
 
 # Doctypes the fixtures reference. If one of these is missing the fixture import
@@ -80,6 +80,10 @@ def before_install():
 				).format(", ".join(conflicts), frappe.local.site or "<site>"),
 				title=_("Core field conflict"),
 			)
+
+	# Create the roles shipped workflows/notifications rely on *before* the
+	# fixture import runs, so "Financial Manager" always exists on a new site.
+	ensure_roles()
 
 
 def after_install():

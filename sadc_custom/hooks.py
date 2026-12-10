@@ -51,6 +51,7 @@ before_job = ["sadc_custom.runtime_patches.apply"]
 # notification flags, Home workspace). This runs after ksa_compliance's own
 # custom/*.json sync, so it wins.
 after_migrate = [
+	"sadc_custom.sadc_custom.permissions.ensure_roles",
 	"sadc_custom.custom_fields.make_custom_fields",
 	"sadc_custom.compat_fields.ensure_compat_fields",
 	"sadc_custom.legacy_fields.ensure_legacy_fields",

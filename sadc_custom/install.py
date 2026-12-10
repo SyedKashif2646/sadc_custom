@@ -6,6 +6,7 @@ import frappe
 from frappe import _
 
 from sadc_custom.custom_fields import CUSTOM_FIELDS, make_custom_fields
+from sadc_custom.compat_fields import ensure_compat_fields
 from sadc_custom.sadc_custom.permissions import sync_proforma_invoice_creator
 from sadc_custom.setup import ensure_site_notifications
 
@@ -83,6 +84,7 @@ def before_install():
 
 def after_install():
 	make_custom_fields()
+	ensure_compat_fields()
 	ensure_site_notifications()
 	sync_proforma_invoice_creator()
 

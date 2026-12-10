@@ -38,6 +38,7 @@ before_job = ["sadc_custom.runtime_patches.apply"]
 # custom/*.json sync, so it wins.
 after_migrate = [
 	"sadc_custom.custom_fields.make_custom_fields",
+	"sadc_custom.compat_fields.ensure_compat_fields",
 	"sadc_custom.legacy_fields.ensure_legacy_fields",
 	"sadc_custom.setup.ensure_property_setter_modules",
 	"sadc_custom.setup.ensure_site_notifications",

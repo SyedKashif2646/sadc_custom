@@ -135,6 +135,19 @@ no longer defines the field - a v14 site or a fresh v16 site gets nothing.
 
 Add new entries to ``LEGACY_FIELDS`` in `sadc_custom/legacy_fields.py`.
 
+## Compat fields (fields KSA stopped creating)
+
+`compat_fields.py` creates a few fields **only when they are missing**. Some
+ksa_compliance releases create them (v14 / migrated sites), newer ones do not (fresh
+v16) - the SADC print formats still use them. Existing fields are never modified, so
+the original module and data stay untouched.
+
+| Field | Used by |
+|---|---|
+| `Company.company_name_in_arabic` | SADC Sales Invoice / Proforma headers |
+
+Add new entries to ``COMPAT_FIELDS`` in `sadc_custom/compat_fields.py`.
+
 ## Frappe v16 note: File field permissions
 
 Frappe v16 enforces **field level permissions** in `frappe.get_list` / `frappe.get_all`.

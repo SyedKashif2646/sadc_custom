@@ -105,7 +105,9 @@ Then `bench --site <site> migrate`. No fixture export, no patch.
 * The invoice QR image is attached automatically as soon as ksa_compliance
   generates it (`Sales Invoice Additional Fields -> on_update`, synchronous or
   background), and again just before the PDF is created, so it is present on
-  submit even if the "Attach XML To PDF" button is never pressed.
+  submit even if the "Attach XML To PDF" button is never pressed. A
+  ``sadc_qr_attached`` realtime event reloads the open invoice form so the new
+  attachment is visible immediately.
 * XML files are attached once per file name, together with the PDF, so repeated
   button clicks do not create duplicates.
 

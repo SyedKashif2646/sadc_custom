@@ -219,10 +219,13 @@ def _qr_image(doctype: str, docname: str) -> str | None:
 		return None
 
 
-def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> None:
-	"""Make sure the invoice QR image is available in the attachments list."""
+def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> bool:
+	"""Make sure the invoice QR image is available in the attachments list.
+
+	Returns ``True`` when a new file was attached.
+	"""
 	if not docname:
-		return
+		return False
 
 	attached = frappe.db.get_all(
 		"File",
@@ -232,11 +235,11 @@ def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> No
 	if any(
 		(row.get("file_name") or "").lower().endswith(_IMAGE_EXTENSIONS) for row in attached
 	):
-		return
+		return False
 
 	qr = qr or _qr_image(doctype, docname)
 	if not qr:
-		return
+		return False
 
 	try:
 		if qr.startswith("data:"):
@@ -250,16 +253,34 @@ def _ensure_qr_attached(doctype: str, docname: str, qr: str | None = None) -> No
 				content = content.encode("utf-8")
 
 		if not content:
-			return
+			return False
 
 		from frappe.utils.file_manager import save_file
 
 		save_file(f"{docname}-QRCode.png", content, doctype, docname, is_private=False)
+		return True
 	except Exception:
 		frappe.log_error(
 			title="SADC: QR attachment failed",
 			message=f"{doctype} {docname}\n{frappe.get_traceback()}",
 		)
+		return False
+
+
+def _notify_qr_attached(doctype: str, docname: str) -> None:
+	"""Tell any open form to reload, so the new QR attachment is visible."""
+	try:
+		frappe.publish_realtime(
+			"sadc_qr_attached",
+			{"doctype": doctype, "name": docname},
+			doctype=doctype,
+			docname=docname,
+			after_commit=True,
+		)
+	except Exception:
+		# Realtime is optional (socketio may be disabled); the file is attached
+		# either way and appears on the next reload.
+		pass
 
 
 def attach_qr_on_invoice_submit(doc, method=None):
@@ -269,7 +290,8 @@ def attach_qr_on_invoice_submit(doc, method=None):
 	:func:`attach_qr_to_invoice` (Additional Fields ``on_update``) attaches it.
 	This hook covers pre-computed invoices where the QR is ready up front.
 	"""
-	_ensure_qr_attached(doc.doctype, doc.name)
+	if _ensure_qr_attached(doc.doctype, doc.name):
+		_notify_qr_attached(doc.doctype, doc.name)
 
 
 def attach_qr_to_invoice(doc, method=None):
@@ -292,7 +314,8 @@ def attach_qr_to_invoice(doc, method=None):
 	except Exception:
 		qr = None
 
-	_ensure_qr_attached(doctype, invoice, qr=qr)
+	if _ensure_qr_attached(doctype, invoice, qr=qr):
+		_notify_qr_attached(doctype, invoice)
 
 
 def _attach_xml_files(doctype: str, docname: str, files: list[tuple[str, bytes]]) -> None:
